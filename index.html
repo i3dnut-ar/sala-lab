@@ -1071,6 +1071,14 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 })();
 </script>
 
+<!-- Sala Studio integrado en la experiencia PRO (LAB) -->
+<div id="studioSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="studioTitle" tabindex="-1">
+  <div class="sheet-card" style="height:96dvh;max-height:96dvh;padding:12px;gap:8px">
+    <div class="sheet-head"><h2 id="studioTitle">Sala Studio</h2><button id="studioClose" class="sheet-close" type="button" aria-label="Volver a Sala">✕</button></div>
+    <iframe id="studioFrame" title="i3dNut Sala Studio" src="about:blank" loading="eager" style="display:block;width:100%;flex:1;min-height:0;border:0;border-radius:12px;background:#111" allow="autoplay"></iframe>
+  </div>
+</div>
+
 <script>
 'use strict';
 /* =====================================================================
@@ -2697,14 +2705,19 @@ function closeSalaStudio() {
   if (studioReturnFocus && studioReturnFocus.isConnected) studioReturnFocus.focus();
   studioReturnFocus = null;
 }
-$('#btnStudioList').addEventListener('click', openSalaStudio);
-$('#studioClose').addEventListener('click', closeSalaStudio);
-$('#studioSheet').addEventListener('click', e => {
-  if (e.target.id === 'studioSheet') closeSalaStudio();
-});
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('#studioSheet').classList.contains('hidden')) closeSalaStudio();
-});
+const studioButton = $('#btnStudioList');
+const studioCloseButton = $('#studioClose');
+const studioSheet = $('#studioSheet');
+if (studioButton) studioButton.addEventListener('click', openSalaStudio);
+if (studioCloseButton) studioCloseButton.addEventListener('click', closeSalaStudio);
+if (studioSheet) {
+  studioSheet.addEventListener('click', e => {
+    if (e.target.id === 'studioSheet') closeSalaStudio();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !studioSheet.classList.contains('hidden')) closeSalaStudio();
+  });
+}
 
 /* =====================================================================
    💳 COBRO AUTOMÁTICO con Mercado Pago (Edge Function mp-webhook)
@@ -3339,12 +3352,6 @@ document.addEventListener('keydown', function (e) {
 });
 </script>
 
-<!-- Sala Studio integrado en la experiencia PRO (LAB) -->
-<div id="studioSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="studioTitle" tabindex="-1">
-  <div class="sheet-card" style="height:96dvh;max-height:96dvh;padding:12px;gap:8px">
-    <div class="sheet-head"><h2 id="studioTitle">Sala Studio</h2><button id="studioClose" class="sheet-close" type="button" aria-label="Volver a Sala">✕</button></div>
-    <iframe id="studioFrame" title="i3dNut Sala Studio" src="about:blank" loading="eager" style="display:block;width:100%;flex:1;min-height:0;border:0;border-radius:12px;background:#111" allow="autoplay"></iframe>
-  </div>
-</div>
+
 </body>
 </html>
