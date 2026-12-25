@@ -1072,17 +1072,29 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 </style>
 <div id="labRuntimeError" role="alert" aria-live="assertive" hidden></div>
 <script>
-/* Diagnóstico temporal exclusivo de LAB: captura errores JS incluso si el script principal no llega a arrancar. */
+/* Diagnóstico LAB: mostrar errores propios de la app con origen; no confundir errores opacos de scripts externos/inyección del navegador con fallos de SALA. */
 (function(){
   function report(label, detail, file, line, column){
     var box=document.getElementById('labRuntimeError');
     if(!box) return;
     var msg=detail && (detail.message || detail.reason && (detail.reason.message || String(detail.reason))) || String(detail || 'Error desconocido');
+    var stack=detail && detail.stack ? '\\n'+String(detail.stack).slice(0,900) : '';
     var where=[file || '',line ? 'línea '+line : '',column ? 'columna '+column : ''].filter(Boolean).join(' · ');
     box.hidden=false;
-    box.textContent='SALA LAB · ERROR DE EJECUCIÓN\n'+label+'\n'+msg+(where?'\n'+where:'');
+    box.textContent='SALA LAB · ERROR DE EJECUCIÓN\\n'+label+'\\n'+msg+(where?'\\n'+where:'')+stack;
   }
-  window.addEventListener('error',function(e){report('JavaScript',e.error || e.message,e.filename,e.lineno,e.colno);});
+  window.addEventListener('error',function(e){
+    if(e.target && e.target !== window){
+      var src=e.target.src || e.target.href || '';
+      if(src) report('Recurso no cargado',src,src,0,0);
+      return;
+    }
+    if(e.message==='Script error.' && !e.filename && !e.lineno && !e.error){
+      console.warn('[SALA LAB] Error externo sin origen; no se atribuye a la app.');
+      return;
+    }
+    report('JavaScript',e.error || e.message,e.filename,e.lineno,e.colno);
+  },true);
   window.addEventListener('unhandledrejection',function(e){report('Promesa no controlada',e.reason,'Promise',0,0);});
 })();
 </script>
