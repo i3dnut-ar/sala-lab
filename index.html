@@ -3379,6 +3379,13 @@ $('#btnDeleteSession').addEventListener('click', async () => {
       const activateWaiting = () => {
         if (Rec.state === 'idle' && registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
       };
+      registration.addEventListener('updatefound', () => {
+        const installing = registration.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed') activateWaiting();
+        });
+      });
       activateWaiting();
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
