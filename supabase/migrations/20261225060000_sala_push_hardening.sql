@@ -156,8 +156,7 @@ begin
       last_error = 'expiry_changed_or_cleared', updated_at = now()
   from public.ensayos e
   where e.id = n.ensayo_id
-    and n.sent_at is null
-    and n.status in ('pending','failed','processing')
+    and n.status in ('pending','failed','processing','sent')
     and (e.expira is null or e.expira is distinct from n.expiry_at);
   get diagnostics v_count = row_count;
   return v_count;
