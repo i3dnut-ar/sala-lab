@@ -533,7 +533,8 @@ window.addEventListener('unhandledrejection', e => {
 const backSala=document.getElementById('backSala');
 if(backSala)backSala.addEventListener('click',()=>{
   if(window.parent!==window)window.parent.postMessage({type:'i3dnut-studio-close'},location.origin);
-  else history.back();
+  else if(history.length>1)history.back();
+  else location.replace('../');
 });
 const CH=[{n:'Voz'},{n:'Batería'},{n:'Bajo'},{n:'Resto'}];
 const st=CH.map(()=>({v:.78,pan:0,m:false,s:false,eq:[0,0,0]}));
