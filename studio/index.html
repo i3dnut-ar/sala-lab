@@ -26,6 +26,15 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
 .logo{display:block;height:auto;width:clamp(180px,52vw,300px)}
 .logo b{background:var(--fire);-webkit-background-clip:text;background-clip:text;color:transparent}
 .top span{font:600 18px 'Barlow Condensed';color:#ffb347}
+/* Encabezado Studio integrado con la navegación principal de SALA */
+.studio-top{min-height:58px;padding:7px max(14px,env(safe-area-inset-right)) 7px max(14px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr auto 1fr;gap:10px;position:sticky;top:0;z-index:20;border-bottom:1px solid #ffffff20}
+.studio-back{justify-self:start;min-height:42px;padding:0 13px;border:1px solid #ffffff35;border-radius:10px;background:linear-gradient(#29252d,#111015);color:#fff;font:700 15px 'Barlow Condensed';white-space:nowrap}
+.studio-brand{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0}
+.studio-brand .logo{width:clamp(76px,18vw,132px);height:auto}
+.studio-brand strong{font:700 20px 'Barlow Condensed';letter-spacing:1.5px;background:var(--fire);-webkit-background-clip:text;background-clip:text;color:transparent}
+.studio-pro{justify-self:end;align-self:center;font:700 11px 'Barlow Condensed';letter-spacing:1px;color:#ffbf4b;border:1px solid #a66a2b;border-radius:6px;padding:5px 7px}
+.wrap{width:100%;max-width:1440px;padding:12px max(12px,2vw) 24px}
+@media(max-width:390px){.studio-top{min-height:54px;gap:6px;padding-top:5px;padding-bottom:5px}.studio-back{min-height:40px;padding:0 9px}.studio-brand{gap:5px}.studio-brand .logo{width:74px}.studio-brand strong{font-size:17px}.studio-pro{font-size:9px;padding:4px 5px}}
 .wrap{max-width:980px;margin:0 auto;padding:14px max(3vw,10px) 30px;display:grid;gap:12px}
 .card{background:var(--card);border-radius:12px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .load{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -372,7 +381,11 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
 </style>
 </head>
 <body>
-<header class="top"><img class="logo" src="../logo-sala.png?v=6" alt="i3dNut" width="800" height="388"><span>Separador de pistas</span><em>prototipo</em></header>
+<header class="top studio-top">
+  <button class="studio-back" id="backSala" type="button" aria-label="Volver a SALA">← <span>SALA</span></button>
+  <div class="studio-brand"><img class="logo" src="../logo-sala.png?v=6" alt="i3dNut SALA"><strong>STUDIO</strong></div>
+  <em class="studio-pro">BANDA PRO</em>
+</header>
 <main class="wrap">
   <section class="hw" aria-label="Transporte">
     <i class="sc a"></i><i class="sc b"></i><i class="sc c"></i><i class="sc d"></i>
@@ -459,6 +472,11 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
 </main>
 <script>
 {
+const backSala=document.getElementById('backSala');
+if(backSala)backSala.addEventListener('click',()=>{
+  if(window.parent!==window)window.parent.postMessage({type:'i3dnut-studio-close'},location.origin);
+  else history.back();
+});
 const CH=[{n:'Voz'},{n:'Batería'},{n:'Bajo'},{n:'Resto'}];
 const st=CH.map(()=>({v:.78,pan:0,m:false,s:false,eq:[0,0,0]}));
 let TV=-1;
