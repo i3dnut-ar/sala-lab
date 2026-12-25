@@ -2298,7 +2298,8 @@ async function uploadSession() {
     btn.textContent = '🔐 Autorizando subida…';
     const prepared = await Cloud.storageAction({
       action:'prepare', ensayoId:id, files,
-      device_id:DEVICE_ID, codigo_pro:pro ? proCode : null,
+      device_id:DEVICE_ID, device_token:PUSH_DEVICE_TOKEN,
+      codigo_pro:pro ? proCode : null,
       metadata:{nombre:s.name.slice(0,120),fecha:new Date(s.createdAt).toISOString(),
         duracion:Math.round(s.durationSec||0),temas,codigo_pro:pro?proCode:null}
     });
