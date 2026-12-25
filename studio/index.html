@@ -19,7 +19,7 @@
 :root{--bg:#ece8e1;--ink:#18181a;--soft:#5b5853;--card:#fff;--trk:#ddd;--brd:#bbb;--inv:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#0f0f10;--ink:#efece6;--soft:#a9a49b;--card:#1b1b1d;--trk:#333;--brd:#444;--inv:#111}}}
 *{box-sizing:border-box;min-width:0}
-html{min-height:100%;background:var(--bg);-webkit-text-size-adjust:100%}body{margin:0;min-height:100svh;min-height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+html{min-height:100%;background:var(--bg);-webkit-text-size-adjust:100%}body{margin:0;min-height:100svh;min-height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip}
 button{font:inherit;cursor:pointer}
 button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible{outline:3px solid #ff8a00;outline-offset:2px}
 .top{background:#09080e;color:#fff;padding:10px max(4vw,14px);display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
@@ -376,7 +376,7 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
  .meter{width:10px}
  .scale{width:30px;font-size:13px}
 }
-/* Ajuste de viewport para PWA instalada y Safari: evita diferencias entre enlace e icono de inicio. */
+/* PWA instalada en iPhone: el área útil y los cinco canales se recalculan con el ancho real. */
 @media(max-width:430px) and (orientation:portrait){
  .studio-top{grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
  .studio-back{padding:0 8px;font-size:14px}
@@ -391,9 +391,7 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
  .strip .knob{width:clamp(30px,9vw,40px);height:clamp(30px,9vw,40px)}
  .strip .track{width:clamp(20px,6vw,28px)}
  .strip .scale{width:clamp(17px,4.8vw,22px);font-size:clamp(8px,2.4vw,10px)}
- .strip .cap{width:var(--capW);max-width:100%}
- .strip .lcr button{min-width:0;padding:0 2px}
- .strip .ms button{min-width:0;padding:0 2px}
+ .strip .lcr button,.strip .ms button{min-width:0;padding-left:2px;padding-right:2px}
  .strip .nm{font-size:clamp(11px,3.1vw,14px);overflow-wrap:anywhere;text-align:center}
 }
 @media(max-height:700px) and (orientation:portrait){
@@ -404,6 +402,39 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
 }
 /* Estado de cada pista (v2): sin pista o con error se atenúa el nombre del canal */
 .strip[data-st=empty] .nm,.strip[data-st=error] .nm,.strip[data-st=loading] .nm{opacity:.45}.strip[data-st=error] .nm{text-decoration:line-through}
+
+/* Responsive real para teléfonos en vertical: canales legibles y mezcla por desplazamiento horizontal. */
+@media (max-width:600px) and (orientation:portrait){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  .studio-top{position:sticky;top:0;min-height:52px;padding:5px max(10px,env(safe-area-inset-right)) 5px max(10px,env(safe-area-inset-left));grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
+  .studio-back{min-height:40px;padding:0 10px;font-size:14px}
+  .studio-brand{gap:5px}
+  .studio-brand .logo{width:clamp(66px,20vw,92px)}
+  .studio-brand strong{font-size:clamp(15px,4.5vw,19px);letter-spacing:1px}
+  .studio-pro{font-size:9px;padding:4px 6px;white-space:nowrap}
+  .wrap{width:100%;max-width:none;margin:0;padding:8px max(8px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:8px}
+  .hw,.card{padding:9px}
+  .desk{width:100%;max-width:100%;padding:7px 5px;overflow:hidden}
+  .strips{display:flex;flex-wrap:nowrap;gap:7px;width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 2px 10px;scroll-snap-type:x mandatory;scroll-padding-inline:2px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:thin}
+  .strip,.strip.mst{flex:0 0 clamp(108px,31vw,132px);width:clamp(108px,31vw,132px);min-width:0;scroll-snap-align:start;padding:11px 5px;gap:7px}
+  .strip .nm{font-size:clamp(13px,3.8vw,16px)}
+  .strip .knob{width:38px;height:38px}
+  .strip .fz{height:clamp(145px,24svh,230px);min-height:145px}
+  .strip .track{width:30px}
+  .strip .scale{width:23px;font-size:11px}
+  .strip .lcr button{height:30px;max-width:none}
+  .strip .ms button{height:32px;max-width:none}
+  .strip .db{font-size:14px}
+  .mst .vus{grid-template-columns:1fr;gap:5px;margin:4px 0}
+  .mst .plate{padding:4px 6px}
+  .mst .plate img{width:auto;height:20px;max-width:100%;margin:0 auto}
+  .desk .sheet{max-width:calc(100vw - 24px)}
+  .hint{padding:0 4px;font-size:12px}
+}
+@media (max-width:380px) and (orientation:portrait){
+  .studio-top{gap:5px}.studio-back{padding:0 7px}.studio-brand .logo{width:64px}.studio-pro{font-size:8px;padding:3px 5px}
+  .strip,.strip.mst{flex-basis:112px;width:112px}
+}
 </style>
 </head>
 <body>
@@ -526,7 +557,8 @@ window.addEventListener('unhandledrejection', e => {
 const backSala=document.getElementById('backSala');
 if(backSala)backSala.addEventListener('click',()=>{
   if(window.parent!==window)window.parent.postMessage({type:'i3dnut-studio-close'},location.origin);
-  else history.back();
+  else if(history.length>1)history.back();
+  else location.replace('../');
 });
 const CH=[{n:'Voz'},{n:'Batería'},{n:'Bajo'},{n:'Resto'}];
 const st=CH.map(()=>({v:.78,pan:0,m:false,s:false,eq:[0,0,0]}));
@@ -715,7 +747,10 @@ $('skins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  document.querySelectorAll('#skins button').forEach(x=>x.setAttribute('aria-pressed',x===b));
  try{localStorage.setItem('i3d-skin',b.dataset.k)}catch(_){}
 });
-try{const k=localStorage.getItem('i3d-skin');if(k){const b=document.querySelector(`#skins [data-k=${k}]`);if(b)b.click()}}catch(_){}
+// LAB: un único skin inicial para navegador y app instalada. No restaurar valores
+// locales de instalaciones distintas, porque iOS separa sus almacenes.
+$('desk').dataset.skin='fuego';
+document.querySelectorAll('#skins button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k==='fuego'));
 
 /* Transporte (v2): todas las pistas arrancan en el mismo instante programado del reloj de audio */
 const fmt=s=>{s=Math.max(0,s);return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`};
@@ -1285,15 +1320,6 @@ idbOpen().then(async()=>{
  if(!$('lib').hidden)libRender();
 });
 }
-
-// Diagnóstico LAB: propaga errores del iframe al contenedor para identificar archivo y línea.
-window.addEventListener('error', function (e) {
-  try { window.parent.postMessage({type:'i3dnut-studio-error', message:e.message || 'Error JavaScript', file:e.filename || '', line:e.lineno || 0, column:e.colno || 0}, location.origin); } catch (_) {}
-}, true);
-window.addEventListener('unhandledrejection', function (e) {
-  const r=e.reason; const message=r && (r.stack || r.message) || String(r || 'Promesa no controlada');
-  try { window.parent.postMessage({type:'i3dnut-studio-error', message, file:'promesa', line:0}, location.origin); } catch (_) {}
-});
 </script>
 </body>
 </html>
