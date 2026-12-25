@@ -211,11 +211,16 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         const paths:string[]=[];
         const ids:string[]=[];
         for(const ensayo of expired as any[]) {
-          if(!validId(ensayo.id)) continue;
+          if(!validId(ensayo.id)) return fail(500,"cleanup_invalid_ensayo_id",origin);
+          if(!Array.isArray(ensayo.temas)) return fail(500,"cleanup_invalid_metadata",origin);
           ids.push(ensayo.id);
-          for(const tema of (Array.isArray(ensayo.temas)?ensayo.temas:[])) {
+          for(const tema of ensayo.temas) {
             const path=tema?.storage_path;
-            if(tema?.storage_bucket===BUCKET && validPath(path,ensayo.id)) paths.push(path);
+            // Fallar de forma segura: nunca eliminar la fila si no podemos
+            // identificar con certeza todos sus objetos privados.
+            if(tema?.storage_bucket!==BUCKET || !validPath(path,ensayo.id))
+              return fail(500,"cleanup_invalid_storage_reference",origin);
+            paths.push(path);
           }
         }
 
