@@ -1,5 +1,5 @@
 /* =========================================================
-   i3dNut SALA — Service Worker v10
+   i3dNut SALA — Service Worker v11
    - La app se guarda en el teléfono: abre sin señal (Modo Avión).
    - Supabase (subidas, links, audios en la nube, pagos con Mercado Pago): SIEMPRE por la red
      (NetworkOnly). Nunca se guarda en caché ni bloquea el modo offline.
@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-lab-v6';
+const CACHE = 'i3dnut-sala-lab-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -74,11 +74,24 @@ self.addEventListener('fetch', (event) => {
   // 3) Navegación → red primero y caché como respaldo offline.
   // Evita que una versión vieja de index.html deje todos los controles desactualizados.
   if (req.mode === 'navigate') {
+    // Cada documento conserva su propia URL: la navegación del iframe Studio
+    // nunca debe sobrescribir la copia offline de la pantalla principal.
+    const requestUrl = new URL(req.url);
+    const cacheKey = requestUrl.pathname.endsWith('/studio/index.html')
+      ? './studio/index.html'
+      : requestUrl.pathname.endsWith('/sala-lab/') || requestUrl.pathname.endsWith('/sala-lab/index.html')
+        ? './index.html'
+        : req;
     event.respondWith(
       fetch(req, { cache: 'no-store' }).then((res) => {
-        if (res.ok) caches.open(CACHE).then((c) => c.put('./index.html', res.clone()));
+        if (res.ok) caches.open(CACHE).then((c) => c.put(cacheKey, res.clone()));
         return res;
-      }).catch(() => caches.match('./index.html'))
+      }).catch(async () => {
+        const cached = await caches.match(cacheKey, { ignoreSearch: true });
+        if (cached) return cached;
+        if (cacheKey !== './index.html') return caches.match('./index.html', { ignoreSearch: true });
+        return Response.error();
+      })
     );
     return;
   }
