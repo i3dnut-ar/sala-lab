@@ -2377,6 +2377,7 @@ async function enableExpiryPush() {
     await Cloud.storageAction({
       action:'push_subscribe',
       device_id:DEVICE_ID,
+      device_token:PUSH_DEVICE_TOKEN,
       subscription:subscription.toJSON()
     });
     status.textContent = 'Avisos activados en este dispositivo.';
@@ -2559,6 +2560,19 @@ const DEVICE_ID = (() => {
     try { localStorage.setItem('i3dnut-device', d); } catch (e) {}
   }
   return d;
+})();
+/* Credencial privada de este navegador para administrar su suscripción Push.
+   No se comparte en links ni se incluye en metadatos del ensayo. */
+const PUSH_DEVICE_TOKEN = (() => {
+  const key = 'i3dnut-push-device-token';
+  let token = '';
+  try { token = localStorage.getItem(key) || ''; } catch (e) {}
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    token = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+      b => b.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(key, token); } catch (e) {}
+  }
+  return token;
 })();
 const MSG_LIMITE = 'Este código Banda PRO ya alcanzó el límite máximo de 2 celulares.';
 const VENTAS = {
