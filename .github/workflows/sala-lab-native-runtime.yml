@@ -1,0 +1,56 @@
+name: SALA LAB — Supabase Native Runtime
+
+on:
+  push:
+    branches:
+      - lab/sala-isolated
+    paths:
+      - "supabase/**"
+      - ".github/workflows/sala-lab-native-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_NATIVE_POSTGRES_USER: runner
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: lab/sala-isolated
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+
+      - name: Verify CLI and host requirements
+        run: |
+          supabase --version
+          id
+          getconf GNU_LIBC_VERSION
+
+      - name: Start isolated local Supabase stack
+        run: supabase start --runtime native
+
+      - name: Rebuild LAB database from migrations only
+        run: supabase db reset
+
+      - name: Verify local schema and migration history
+        run: |
+          supabase migration list --local
+          supabase db lint --local --schema public
+          supabase test db
+
+      - name: Verify native runtime
+        run: |
+          supabase stack status --output-format json > /tmp/sala-stack-status.json
+          cat /tmp/sala-stack-status.json
+          grep -q '"runtime"[[:space:]]*:[[:space:]]*"native"' /tmp/sala-stack-status.json
+
+      - name: Stop local stack
+        if: always()
+        run: supabase stop || true
