@@ -1285,6 +1285,15 @@ idbOpen().then(async()=>{
  if(!$('lib').hidden)libRender();
 });
 }
+
+// Diagnóstico LAB: propaga errores del iframe al contenedor para identificar archivo y línea.
+window.addEventListener('error', function (e) {
+  try { window.parent.postMessage({type:'i3dnut-studio-error', message:e.message || 'Error JavaScript', file:e.filename || '', line:e.lineno || 0, column:e.colno || 0}, location.origin); } catch (_) {}
+}, true);
+window.addEventListener('unhandledrejection', function (e) {
+  const r=e.reason; const message=r && (r.stack || r.message) || String(r || 'Promesa no controlada');
+  try { window.parent.postMessage({type:'i3dnut-studio-error', message, file:'promesa', line:0}, location.origin); } catch (_) {}
+});
 </script>
 </body>
 </html>
