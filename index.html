@@ -2621,7 +2621,10 @@ const Plan = {
     return true;
   },
   async revalidate() {
-    if (!this.pro || !navigator.onLine || !Cloud.configured()) return;
+    // En LAB la validación ya ocurre al activar el código. No volver a registrar el mismo
+    // código al iniciar cada contexto (Safari y PWA instalada pueden tener almacenes separados
+    // en iOS y generar DEVICE_ID distintos), porque consume cupos de prueba y puede degradar PRO.
+    if (LAB_MODE || !this.pro || !navigator.onLine || !Cloud.configured()) return;
     try {
       const r = await Cloud.storageAction({
         action: 'activate_code', code: this.pro.codigo, deviceId: DEVICE_ID
