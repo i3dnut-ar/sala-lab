@@ -1,4 +1,4 @@
-name: LAB private Storage upload probe
+name: LAB private Storage upload probe # temporary one-off test
 on:
   push:
     paths:
