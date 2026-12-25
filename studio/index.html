@@ -471,6 +471,31 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
   <p class="hint">Fader: deslizá desde donde esté; alejá el dedo hacia el costado para ajuste fino. Doble toque: 0 dB o centro. Memorias: toque para recuperar; mantené apretado para guardar.</p>
 </main>
 <script>
+/* Diagnóstico de errores del Studio: informa al contenedor SALA sin exponer datos de usuario. */
+window.addEventListener('error', e => {
+  try {
+    const detail = {
+      type: 'i3dnut-studio-error',
+      message: String(e.message || 'Error de ejecución'),
+      file: String(e.filename || '').split('/').pop(),
+      line: Number(e.lineno || 0),
+      column: Number(e.colno || 0)
+    };
+    if (window.parent !== window) window.parent.postMessage(detail, location.origin);
+  } catch (_) {}
+});
+window.addEventListener('unhandledrejection', e => {
+  try {
+    const detail = {
+      type: 'i3dnut-studio-error',
+      message: String(e.reason && e.reason.message || e.reason || 'Promesa rechazada').slice(0, 240),
+      file: 'Promise',
+      line: 0,
+      column: 0
+    };
+    if (window.parent !== window) window.parent.postMessage(detail, location.origin);
+  } catch (_) {}
+});
 {
 const backSala=document.getElementById('backSala');
 if(backSala)backSala.addEventListener('click',()=>{
