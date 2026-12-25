@@ -1,0 +1,52 @@
+name: LAB private Storage upload probe
+on:
+  push:
+    paths:
+      - ".github/workflows/lab-storage-upload-probe.yml"
+permissions:
+  contents: read
+jobs:
+  upload-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create a synthetic 1-second WAV and upload through SALA's signed flow
+        env:
+          SUPABASE_URL: https://vajuymdinxiykycvmvmy.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_yfpkhROJ0okw5XZsl519UQ_ntZrIbBj
+          ENSAYO_ID: LABSTORAGETEST02
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import wave, struct
+          path = "/tmp/lab-test.wav"
+          rate = 44100
+          with wave.open(path, "wb") as w:
+              w.setnchannels(1)
+              w.setsampwidth(2)
+              w.setframerate(rate)
+              w.writeframes(b"".join(struct.pack("<h", 0) for _ in range(rate)))
+          print("WAV_BYTES=" + str(__import__("os").path.getsize(path)))
+          PY
+          SIZE=$(stat -c%s /tmp/lab-test.wav)
+          jq -n --arg id "$ENSAYO_ID" --arg path "$ENSAYO_ID/01-test.wav" --argjson size "$SIZE" '{
+            action:"prepare", ensayoId:$id,
+            files:[{path:$path,contentType:"audio/wav",size:$size}],
+            metadata:{
+              nombre:"LAB physical Storage cleanup test",
+              fecha:(now|todate),
+              duracion:1,
+              temas:[{inicio:0,fin:1,storage_path:$path}]
+            }
+          }' > /tmp/prepare.json
+          curl --fail-with-body --silent --show-error
+            -X POST "$SUPABASE_URL/functions/v1/sala-storage"
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY"
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY"
+            -H "Content-Type: application/json"
+            --data-binary @/tmp/prepare.json > /tmp/prepared.json
+          TOKEN=$(jq -er '.uploads[0].token' /tmp/prepared.json)
+          curl --fail-with-body --silent --show-error
+            -X PUT "$SUPABASE_URL/storage/v1/object/upload/sign/ensayos-privado/$ENSAYO_ID/01-test.wav?token=$TOKEN"
+            -H "Content-Type: audio/wav"
+            --data-binary @/tmp/lab-test.wav
+          echo "UPLOAD_OK ensayo=$ENSAYO_ID bytes=$SIZE"
