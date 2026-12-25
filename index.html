@@ -2711,13 +2711,10 @@ async function openSalaStudio() {
       Plan.save();
       applyPlanUI();
     }
-    studioReturnFocus = button;
-    studioPreviousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    $('#studioFrame').src = 'studio/index.html';
-    $('#studioSheet').classList.remove('hidden');
-    // No existe un botón studioClose en el contenedor: enfocar el diálogo real.
-    $('#studioSheet').focus();
+    // Abrir Studio como ruta de primer nivel: mismo viewport en Safari y en la app instalada.
+    // Se conserva el historial para que el botón SALA vuelva a esta pantalla.
+    location.href = new URL('studio/index.html', location.href).href;
+    return;
   } catch (error) {
     toast('No se pudo validar el acceso PRO. Revisá tu conexión e intentá nuevamente.', 4500);
   } finally {
