@@ -2513,7 +2513,7 @@ const VENTAS = {
   wa: typeof WHATSAPP_VENTAS !== 'undefined' ? String(WHATSAPP_VENTAS).replace(/\D/g, '') : ''
 };
 // En SALA LAB, toda acción de cobro queda deshabilitada.
-const LAB_MODE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(Cloud.url);
+const LAB_MODE = !!(window.I3D_CONFIG && window.I3D_CONFIG.LAB_MODE === true) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(Cloud.url);
 
 function fmtFecha(ms) { const d = new Date(ms); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; }
 function cloudExpira(c) { return c.expira === undefined ? c.at + 7 * 864e5 : c.expira; }   // links de la v3: 7 días
