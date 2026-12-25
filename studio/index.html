@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>i3dNut Separador</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;600&family=Oswald:wght@500;600;700&family=Roboto+Condensed:wght@600;700&family=Permanent+Marker&family=Rubik+Dirt&display=swap" rel="stylesheet">
@@ -723,7 +723,10 @@ $('skins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  document.querySelectorAll('#skins button').forEach(x=>x.setAttribute('aria-pressed',x===b));
  try{localStorage.setItem('i3d-skin',b.dataset.k)}catch(_){}
 });
-try{const k=localStorage.getItem('i3d-skin');if(k){const b=document.querySelector(`#skins [data-k=${k}]`);if(b)b.click()}}catch(_){}
+// LAB: un único skin inicial para navegador y app instalada. No restaurar valores
+// locales de instalaciones distintas, porque iOS separa sus almacenes.
+$('desk').dataset.skin='fuego';
+document.querySelectorAll('#skins button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k==='fuego'));
 
 /* Transporte (v2): todas las pistas arrancan en el mismo instante programado del reloj de audio */
 const fmt=s=>{s=Math.max(0,s);return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`};
