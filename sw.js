@@ -1,5 +1,5 @@
 /* =========================================================
-   i3dNut SALA LAB — Service Worker i3dnut-sala-lab-v11
+   i3dNut SALA LAB — Service Worker i3dnut-sala-lab-v12
    - La app se guarda en el teléfono: abre sin señal (Modo Avión).
    - Supabase (subidas, links, audios en la nube, pagos con Mercado Pago): SIEMPRE por la red
      (NetworkOnly). Nunca se guarda en caché ni bloquea el modo offline.
@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-lab-v11';
+const CACHE = 'i3dnut-sala-lab-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -90,7 +90,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4) Recursos estáticos → caché primero; red y almacenamiento si aún no existen.
+  // 4) Documentos HTML (incluido Studio dentro de iframe) → red primero.
+  // Nunca devolver una versión HTML vieja desde caché mientras haya conexión.
+  if (req.destination === 'document' || /\\.html?$/i.test(url.pathname)) {
+    const cacheKey = new URL(req.url);
+    cacheKey.search = '';
+    event.respondWith(
+      fetch(req, { cache: 'no-store' }).then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(cacheKey.href, copy));
+        }
+        return res;
+      }).catch(() => caches.match(cacheKey.href).then(cached => cached || Response.error()))
+    );
+    return;
+  }
+
+  // 5) Recursos estáticos → caché primero; red y almacenamiento si aún no existen.
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
