@@ -2668,32 +2668,34 @@ async function openSalaStudio() {
     openPro('🎚 Sala Studio es una función exclusiva de Banda PRO.');
     return;
   }
-  if (!navigator.onLine || !Cloud.configured()) {
+  // En LAB, el estado PRO ya validado por la pantalla principal es suficiente
+  // para probar la integración visual. No repetir una llamada de activación
+  // que puede fallar por credenciales del dispositivo o rate limit.
+  if (!LAB_MODE && (!navigator.onLine || !Cloud.configured())) {
     toast('Conectate para verificar tu acceso PRO y abrir Sala Studio.', 4000);
     return;
   }
   button.disabled = true;
-  button.textContent = 'Verificando PRO…';
+  button.textContent = LAB_MODE ? 'Abriendo Studio…' : 'Verificando PRO…';
   try {
-    // En LAB se valida siempre contra el código de prueba del proyecto aislado,
-    // nunca contra un código PRO que haya quedado guardado desde otra instalación.
-    const studioCode = LAB_MODE ? 'LABPRO-66F105B789' : Plan.pro.codigo;
-    const check = await Cloud.storageAction({
-      action: 'activate_code', code: studioCode, deviceId: DEVICE_ID
-    });
-    if (!check || !check.ok) {
-      Plan.pro = null;
+    if (!LAB_MODE) {
+      const check = await Cloud.storageAction({
+        action: 'activate_code', code: Plan.pro.codigo, deviceId: DEVICE_ID
+      });
+      if (!check || !check.ok) {
+        Plan.pro = null;
+        Plan.save();
+        applyPlanUI();
+        toast('Tu acceso PRO no está activo. Volvé a validar tu código.', 4500);
+        return;
+      }
+      Plan.pro = {
+        codigo: check.codigo, banda: check.banda, vencimiento: check.vencimiento,
+        disp: check.dispositivos, admin: !!check.admin
+      };
       Plan.save();
       applyPlanUI();
-      toast('Tu acceso PRO no está activo. Volvé a validar tu código.', 4500);
-      return;
     }
-    Plan.pro = {
-      codigo: check.codigo, banda: check.banda, vencimiento: check.vencimiento,
-      disp: check.dispositivos, admin: !!check.admin
-    };
-    Plan.save();
-    applyPlanUI();
     studioReturnFocus = button;
     studioPreviousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
