@@ -1064,7 +1064,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     if(!box) return;
     var msg=detail && (detail.message || detail.reason && (detail.reason.message || String(detail.reason))) || String(detail || 'Error desconocido');
     box.hidden=false;
-    box.textContent='SALA LAB · ERROR DE EJECUCIÓN\\n'+label+'\\n'+msg;
+    box.textContent='SALA LAB · ERROR DE EJECUCIÓN\n'+label+'\n'+msg;
   }
   window.addEventListener('error',function(e){report('JavaScript',e.error || e.message);});
   window.addEventListener('unhandledrejection',function(e){report('Promesa no controlada',e.reason);});
