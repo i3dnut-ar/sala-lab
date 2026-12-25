@@ -1,0 +1,34 @@
+{
+ "navegador": "Chromium headless (Playwright)",
+ "fecha": "2026-12-23T23:35:13.384Z",
+ "resultados": [
+  {
+   "id": "A-v1",
+   "prueba": "v1: bajar Voz 5 pasos y abrir la demo antes de 500 ms; recargar",
+   "esperado_si_hay_bug": "Voz guardada 0,78 (se perdió el cambio)",
+   "obtenido": "Voz guardada 0.78",
+   "bug_confirmado": true
+  },
+  {
+   "id": "B-v1",
+   "prueba": "v1 sin findLastIndex: pausa tras 2,5 s de demo, mirar a 0,35 s",
+   "esperado_si_hay_bug": "ningún LED de pico separado",
+   "obtenido": "canales con LED de pico: 0/5",
+   "bug_confirmado": true
+  },
+  {
+   "id": "C-v1",
+   "prueba": "v1: importar sesión con Voz v = \"x\" (texto)",
+   "esperado_si_hay_bug": "se acepta, se guarda el valor inválido y la consola lo interpreta como algo",
+   "obtenido": "importada; la consola muestra Voz «10.0 dB»; valor guardado en la base: \"x\"; errores: ninguno",
+   "bug_confirmado": true
+  },
+  {
+   "id": "M1",
+   "prueba": "Tema guardado con la v1 (Bajo 70 y memoria D), abierto después con la v2 en el mismo navegador",
+   "esperado": "abre en modo file con Bajo 70 y memoria D",
+   "obtenido": "modo file, Bajo 70, memoria D true",
+   "aprobado": true
+  }
+ ]
+}

@@ -1,0 +1,342 @@
+--- anterior/index.v2.1.html	2026-12-23 17:49:14.648606053 -0300
++++ index.html	2026-12-23 17:55:08.053615516 -0300
+@@ -464,7 +464,7 @@
+ let TV=-1;
+ let CUR=null,saveT=0;
+ /* Límites (v2). Valores provisionales: no medidos todavía en un iPhone real. */
+-const LIM={file:100*1048576,imp:150*1048576,dur:15*60,dec:600e6,name:120};
++const LIM={file:100*1048576,imp:150*1048576,dur:15*60,dec:600e6,name:120,timeout:60000};
+ const ms={v:.78};
+ const $=id=>document.getElementById(id);
+ const PTS=[[0,-90],[.05,-60],[.2,-40],[.3,-30],[.4,-20],[.58,-10],[.68,-5],[.78,0],[.9,5],[1,10]];
+@@ -659,7 +659,7 @@
+  const when=ac.currentTime+LEAD;ARR={cuando:+when.toFixed(6),posicion:+at.toFixed(6),fuentes:[]};
+  TRK.forEach((k,i)=>{if(k.state!=='ok')return;
+   const b=k.buf,loop=mode==='demo',o=loop?at%b.duration:at;if(!loop&&o>=b.duration)return; /* pista más corta que la posición: queda en silencio */
+-  const s=ac.createBufferSource();s.buffer=b;s.loop=loop;s._i=i;let n=s;
++  const s=ac.createBufferSource();s.buffer=b;s.loop=loop;let n=s;
+   if(k.f){const f=ac.createBiquadFilter();f.type=k.f[0];f.frequency.value=k.f[1];f.Q.value=k.f[2];s.connect(f);n=f;s._f=f}
+   /* Una fuente que termina antes de su final (y que no detuvimos nosotros) es una falla: se pausa todo */
+   s.onended=()=>{if(!playing||srcs.indexOf(s)<0||loop)return;if(now()<b.duration-.1)trackFail(i,'dejó de sonar antes de terminar')};
+@@ -788,17 +788,38 @@
+ kick();
+ 
+ /* ===== Mis temas: sesiones guardadas en el celular (IndexedDB) y compartibles ===== */
+-/* v2: MEMDB solo se usa si IndexedDB no está disponible (antes guardaba en RAM una copia de cada tema abierto). */
++/* v2.2: base versión 2 con dos stores. "temas" guarda solo datos livianos (nombre, mezcla, memorias);
++   "audio" guarda los archivos. Así guardar la mezcla no reescribe el audio, la lista no lee el audio,
++   y el archivo comprimido no queda en memoria después de abrir el tema (se lee de la base cuando hace falta).
++   MEMDB solo se usa si IndexedDB no está disponible: en ese caso el audio queda en memoria, porque no hay otro lugar. */
+ const MEMDB=new Map();let idb=null,dbErr='';
+-const idbOpen=()=>new Promise(ok=>{try{const r=indexedDB.open('i3d-separador',1);r.onupgradeneeded=()=>r.result.createObjectStore('temas',{keyPath:'id'});r.onsuccess=()=>{idb=r.result;ok(idb)};r.onerror=()=>ok(null);r.onblocked=()=>ok(null)}catch(_){ok(null)}});
++/* Migración desde la base versión 1 (v1, v2 y v2.1): mueve los audios al store "audio" sin perder ningún tema */
++function idbMigrar(tx){const T=tx.objectStore('temas'),A=tx.objectStore('audio'),r=T.openCursor();
++ r.onsuccess=()=>{const c=r.result;if(!c)return;const t=c.value;
++  if(t.bytes instanceof ArrayBuffer){A.put({id:t.id,bytes:t.bytes});delete t.bytes;c.update(t)}
++  else if(Array.isArray(t.stems)&&t.stems.some(x=>x&&x.bytes)){A.put({id:t.id,stems:t.stems.map(x=>x&&x.bytes?x.bytes:null)});t.stems=t.stems.map(x=>x&&x.bytes?{name:x.name||'',type:x.type||'',size:x.size||x.bytes.byteLength}:x);c.update(t)}
++  c.continue()}}
++const idbOpen=()=>new Promise(ok=>{try{const r=indexedDB.open('i3d-separador',2);
++ r.onupgradeneeded=e=>{const d=r.result;if(e.oldVersion<1)d.createObjectStore('temas',{keyPath:'id'});if(e.oldVersion<2){d.createObjectStore('audio',{keyPath:'id'});if(e.oldVersion>=1)idbMigrar(r.transaction)}};
++ r.onsuccess=()=>{idb=r.result;idb.onversionchange=()=>{try{idb.close()}catch(_){}};ok(idb)};r.onerror=()=>ok(null);r.onblocked=()=>ok(null)}catch(_){ok(null)}});
+ /* Escritura confirmada recién cuando la transacción termina (oncomplete); devuelve true o false */
+-const txw=fn=>new Promise(ok=>{try{const x=idb.transaction('temas','readwrite');fn(x.objectStore('temas'));x.oncomplete=()=>ok(true);x.onerror=x.onabort=()=>{dbErr=(x.error&&x.error.name)||'Error';ok(false)}}catch(e){dbErr=(e&&e.name)||'Error';ok(false)}});
+-const dbGet=id=>new Promise(ok=>{if(!idb)return ok(MEMDB.get(id)||null);try{const r=idb.transaction('temas').objectStore('temas').get(id);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)}catch(_){ok(null)}});
++const txw=(stores,fn)=>new Promise(ok=>{try{const x=idb.transaction(stores,'readwrite');fn(x);x.oncomplete=()=>ok(true);x.onerror=x.onabort=()=>{dbErr=(x.error&&x.error.name)||'Error';ok(false)}}catch(e){dbErr=(e&&e.name)||'Error';ok(false)}});
++const dbGetIn=(store,id)=>new Promise(ok=>{try{const r=idb.transaction(store).objectStore(store).get(id);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)}catch(_){ok(null)}});
++const dbGet=id=>!idb?Promise.resolve(MEMDB.get(id)||null):dbGetIn('temas',id);
++const dbAudio=id=>!idb?Promise.resolve(null):dbGetIn('audio',id);
+ const meta=t=>({id:t.id,name:t.name,kind:t.kind,size:t.size||0,updated:t.updated||0});
+-/* Lista liviana: recorre con cursor y guarda solo los datos de la lista, sin retener el audio de todos los temas a la vez */
+ const dbList=()=>new Promise(ok=>{if(!idb)return ok([...MEMDB.values()].map(meta));const out=[];try{const r=idb.transaction('temas').objectStore('temas').openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(meta(c.value));c.continue()}else ok(out)};r.onerror=()=>ok(out)}catch(_){ok(out)}});
+-const dbPut=async t=>{if(!idb){MEMDB.set(t.id,t);return true}return txw(s=>s.put(t))};
+-const dbDel=async id=>{if(!idb){MEMDB.delete(id);return true}return txw(s=>s.delete(id))};
++/* ¿El tema trae audio en memoria que todavía no está guardado? */
++const hasBytes=t=>t.bytes instanceof ArrayBuffer||(Array.isArray(t.stems)&&t.stems.some(x=>x&&x.bytes instanceof ArrayBuffer));
++const metaRec=t=>{const m=Object.assign({},t);delete m.bytes;if(Array.isArray(t.stems))m.stems=t.stems.map(x=>!x?null:x.bytes?{name:x.name||'',type:x.type||'',size:x.size||x.bytes.byteLength}:Object.assign({},x));return m};
++const audioRec=t=>t.kind==='file'?{id:t.id,bytes:t.bytes}:{id:t.id,stems:t.stems.map(x=>x&&x.bytes instanceof ArrayBuffer?x.bytes:null)};
++/* Suelta el audio comprimido de la memoria una vez que quedó guardado en la base */
++function releaseBytes(t){delete t.bytes;if(Array.isArray(t.stems))t.stems=t.stems.map(x=>!x?null:x.bytes?{name:x.name||'',type:x.type||'',size:x.size||x.bytes.byteLength}:x)}
++const dbPut=async t=>{if(!idb){MEMDB.set(t.id,t);return true}
++ if(!hasBytes(t))return txw('temas',x=>x.objectStore('temas').put(metaRec(t)));
++ const ok=await txw(['temas','audio'],x=>{x.objectStore('temas').put(metaRec(t));x.objectStore('audio').put(audioRec(t))});
++ if(ok)releaseBytes(t);return ok};
++const dbDel=async id=>{if(!idb){MEMDB.delete(id);return true}return txw(['temas','audio'],x=>{x.objectStore('temas').delete(id);x.objectStore('audio').delete(id)})};
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
+ const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ const freshSession=()=>({st:CH.map(()=>({v:UNITY,pan:0,m:false,s:false,eq:[0,0,0]})),mv:UNITY,TV:-1,REF:-14,mem:{}});
+@@ -854,11 +875,16 @@
+ 
+ /* Carga de audio (v2): primero se prepara todo; recién si salió bien se cambia de tema.
+    Un error nunca deja la consola a medias ni pisa el tema que estaba abierto. */
+-const decode=bytes=>new Promise((ok,ko)=>{let done=false;const y=b=>{if(!done){done=true;ok(b)}},n=e=>{if(!done){done=true;ko(e||new Error('no se pudo decodificar'))}};
+- try{const r=ac.decodeAudioData(bytes.slice(0),y,n);if(r&&r.then)r.then(y,n)}catch(e){n(e)}});
++/* v2.2: decode(bytes, conservar). decodeAudioData consume el buffer que recibe. Si el archivo todavía no está guardado
++   (conservar = true) se decodifica una copia; si ya está en la base, se decodifica el original y no queda ninguna copia. */
++const decode=(bytes,conservar)=>new Promise((ok,ko)=>{let done=false;const y=b=>{if(!done){done=true;ok(b)}},n=e=>{if(!done){done=true;ko(e||new Error('no se pudo decodificar'))}};
++ try{const r=ac.decodeAudioData(conservar?bytes.slice(0):bytes,y,n);if(r&&r.then)r.then(y,n)}catch(e){n(e)}});
+ const decBytes=b=>b.length*b.numberOfChannels*4;
+ function checkBuf(b){if(b.duration>LIM.dur)throw new Error(`dura más de ${LIM.dur/60} minutos`);if(b.numberOfChannels>2)throw new Error('tiene más de 2 canales');return b}
+-const errMsg=e=>e&&e.message&&!/^(EncodingError|Unable|Decoding|The buffer)/i.test(e.message)?e.message:'formato no reconocido (probá con MP3 o WAV)';
++/* v2.2: los errores de memoria (RangeError al reservar, o mensajes de "memory"/"allocation") tienen su propio aviso */
++const memErr=e=>!!e&&(e.name==='RangeError'||/alloc|out of memory|memory|memoria/i.test(e.message||''));
++const MEMTXT='no hay memoria suficiente en este dispositivo para esta pista';
++const errMsg=e=>memErr(e)?MEMTXT:e&&e.message&&!/^(EncodingError|Unable|Decoding|The buffer)/i.test(e.message)?e.message:'formato no reconocido (probá con MP3 o WAV)';
+ const mbTxt=n=>(n/1048576).toFixed(1).replace('.',',')+' MB';
+ const tooBig=n=>new Error(`pesa ${n?mbTxt(n):'más de '+LIM.file/1048576+' MB'}: el máximo es ${LIM.file/1048576} MB por pista`);
+ const segTxt=x=>x.toFixed(2).replace('.',',')+' s';
+@@ -875,13 +901,18 @@
+   aviso:dif.length?`Las pistas no duran lo mismo: ${dif.map(p=>p.canal+' dura '+segTxt(p.duracion)).join(', ')} y la más larga ${segTxt(ref)}. No se recortó ni se movió nada; todas arrancan juntas, y la diferencia puede estar al principio o al final.`:''};
+ }
+ let SYNC=null,LASTLOAD=null;
++/* Error especial: otra carga más nueva reemplazó a esta. No se muestra como falla. */
++const reemplazada=()=>{const e=new Error('reemplazada por una carga más nueva');e.reemplazada=true;return e};
+ async function prepare(t,isNew,opts){opts=opts||{};
+- const trk=newTrk();
+- if(t.kind==='demo'){const b=await loadDemo();b.forEach((buf,i)=>Object.assign(trk[i],{state:'ok',buf,dur:buf.duration}));return{mode:'demo',trk,dur:b[0].duration}}
++ const trk=newTrk(),vigente=()=>{if(opts.turno&&opts.turno!==OPEN)throw reemplazada()};
++ if(t.kind==='demo'){const b=await loadDemo();vigente();b.forEach((buf,i)=>Object.assign(trk[i],{state:'ok',buf,dur:buf.duration}));return{mode:'demo',trk,dur:b[0].duration}}
+  if(t.kind==='file'){
+-  if(!(t.bytes instanceof ArrayBuffer))throw new Error('el tema no tiene audio');
+-  if(t.bytes.byteLength>LIM.file)throw tooBig(t.bytes.byteLength);
+-  let buf;try{buf=checkBuf(await decode(t.bytes))}catch(e){throw new Error(errMsg(e))}
++  /* En memoria si es nuevo (sin guardar todavía); si no, se lee de la base */
++  const mem=t.bytes instanceof ArrayBuffer;let bytes=mem?t.bytes:((await dbAudio(t.id))||{}).bytes;
++  if(!(bytes instanceof ArrayBuffer))throw new Error('el tema no tiene audio guardado');
++  if(bytes.byteLength>LIM.file)throw tooBig(bytes.byteLength);
++  let buf;try{buf=checkBuf(await decode(bytes,mem))}catch(e){throw new Error(errMsg(e))}
++  bytes=null;vigente();
+   if(decBytes(buf)>LIM.dec)throw new Error('es demasiado largo para la memoria del celular');
+   if(isNew)await fakeSplit(2500);
+   /* SIMULACIÓN: los 4 canales reciben el mismo audio con filtros distintos. No es separación real. */
+@@ -890,10 +921,27 @@
+  if(t.kind==='stems'){
+   /* Pistas reales independientes: cada una con su buffer, su estado, su duración y su error */
+   if(!Array.isArray(t.stems)||t.stems.length!==CH.length)throw new Error('se esperan 4 pistas');
+-  /* El tamaño se controla antes de decodificar, venga de donde venga la pista (carga, base de datos o importación) */
+-  const res=await Promise.allSettled(t.stems.map(x=>x&&x.bytes instanceof ArrayBuffer?(x.bytes.byteLength>LIM.file?Promise.reject(tooBig(x.bytes.byteLength)):!x.bytes.byteLength?Promise.reject(new Error('está vacía')):decode(x.bytes).then(checkBuf)):x&&x.err?Promise.reject(new Error(x.err)):Promise.resolve(null)));
++  const fromDb=!t.stems.some(x=>x&&x.bytes instanceof ArrayBuffer)&&t.stems.some(x=>x&&!x.err);
++  let au=fromDb?await dbAudio(t.id):null;
++  if(fromDb&&!(au&&Array.isArray(au.stems)))throw new Error('el tema no tiene audio guardado');
++  /* v2.2: de a una pista por vez (antes, las 4 a la vez). El pico de memoria es una decodificación en lugar de cuatro.
++     El tamaño se controla antes de decodificar, venga de donde venga la pista (carga, base de datos o importación). */
+   let tot=0;
+-  res.forEach((r,i)=>{const k=trk[i];if(r.status==='fulfilled'){if(r.value){k.state='ok';k.buf=r.value;k.dur=r.value.duration;tot+=decBytes(r.value)}}else{k.state='error';k.err=errMsg(r.reason)}});
++  for(let i=0;i<CH.length;i++){const k=trk[i],x=t.stems[i];
++   const mem=!!(x&&x.bytes instanceof ArrayBuffer),bytes=mem?x.bytes:au?au.stems[i]:null;
++   if(au)au.stems[i]=null; /* suelta la referencia a medida que se usa */
++   try{
++    if(x&&x.err)throw new Error(x.err);
++    if(!x||!(bytes instanceof ArrayBuffer))continue;
++    if(bytes.byteLength>LIM.file)throw tooBig(bytes.byteLength);
++    if(!bytes.byteLength)throw new Error('está vacía');
++    const b=checkBuf(await decode(bytes,mem));
++    k.state='ok';k.buf=b;k.dur=b.duration;tot+=decBytes(b);
++   }catch(e){k.state='error';k.err=errMsg(e);if(opts.estricto)break}
++   vigente();
++   if(tot>LIM.dec)break;
++  }
++  au=null;
+   const rep=syncReport(trk);LASTLOAD=rep;
+   const bad=trk.filter(k=>k.state==='error');
+   /* Estricto (por defecto en loadStems e importación): si una pista pedida falla, no se abre nada */
+@@ -904,20 +952,24 @@
+   return{mode:'stems',trk,dur:rep.referencia,sync:rep}}
+  throw new Error('tipo de tema desconocido');
+ }
+-let OPEN=0,OPENERR='';
+-async function openTema(t,isNew,opts){
++let OPEN=0,OPENERR='',SONG='Sin tema cargado';
++/* v2.2: turno. Cada pedido de abrir un tema (o loadStems) toma un número; si mientras tanto llega otro pedido,
++   el viejo se descarta y sus descargas se cancelan. Así una carga vieja nunca pisa a una nueva. */
++async function openTema(t,isNew,opts){opts=opts||{};
+  if(!t)return false;
++ const my=opts.turno||(cancelLoads('reemplazada por otro tema'),++OPEN);
+  try{await ensure()}catch(_){return false}
+  await flushSave();
+- const my=++OPEN,prev=$('song').textContent;
++ if(my!==OPEN){OPENERR='reemplazada por una carga más nueva';return false}
++ const prev=SONG;
+  $('song').textContent=t.name+' · cargando…';
+- let P;try{P=await prepare(t,isNew,opts)}catch(e){OPENERR=(e&&e.message)||'archivo inválido';if(my===OPEN){$('song').textContent=prev;toast('No se pudo abrir: '+((e&&e.message)||'archivo inválido'))}return false}
+- if(my!==OPEN)return false; /* se pidió otro tema mientras este cargaba: gana el último */
++ let P;try{P=await prepare(t,isNew,Object.assign({},opts,{turno:my}))}catch(e){OPENERR=(e&&e.message)||'archivo inválido';if(my===OPEN&&!(e&&e.reemplazada)){$('song').textContent=prev;toast('No se pudo abrir: '+OPENERR)}return false}
++ if(my!==OPEN){OPENERR='reemplazada por una carga más nueva';return false} /* se pidió otro tema mientras este cargaba: gana el último */
+  let se;try{se=cleanSession(t.session)}catch(_){se=freshSession();toast('La mezcla guardada estaba dañada: arranca en 0 dB')}
+  if(playing)pause();halt();playing=false;$('play').textContent='▶';
+  TRK=P.trk;mode=P.mode;dur=P.dur;off=0;barS=-1;SYNC=P.sync||null;ARR=null;
+  CUR=t;SUSP=true;try{applySession(se)}finally{SUSP=false}
+- $('song').textContent=t.name;
++ $('song').textContent=t.name;SONG=t.name;
+  t.updated=Date.now();await queuePut(t);
+  $('lib').hidden=true;kick();
+  if(P.sync){const bad=P.trk.filter(k=>k.state==='error');const w=[bad.length?'No se pudo cargar '+bad.map(k=>k.name+' ('+k.err+')').join(', ')+': ese canal queda en silencio.':'',P.sync.aviso].filter(Boolean).join(' ');if(w)toast(w)}
+@@ -939,7 +991,7 @@
+  if(b.dataset.o){if(CUR&&CUR.id===b.dataset.o){$('lib').hidden=true;return}const t=await getT(b.dataset.o);if(t)openTema(t)}
+  if(b.dataset.s){const t=CUR&&CUR.id===b.dataset.s?CUR:await getT(b.dataset.s);if(t)shareTema(t)}
+  if(b.dataset.d){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='¿Seguro?';return}
+-  const id=b.dataset.d;if(CUR&&CUR.id===id){clearTimeout(saveT);saveFor=null;CUR=null}
++  const id=b.dataset.d;if(CUR&&CUR.id===id)closeTema(); /* v2.2: borrar el tema abierto también lo detiene y libera su audio */
+   saveQ=saveQ.then(()=>dbDel(id));const ok=await saveQ;toast(ok?'Tema borrado':'No se pudo borrar');libRender()}});
+ /* Compartir: archivo .i3dnut con la sesión y el audio.
+    Formato v1 (sin cambios): un tema simulado o la demo. Formato v2: kind 'stems' con 4 pistas (null si falta una). */
+@@ -952,10 +1004,13 @@
+ const codeParse=c=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(unb64(c))));
+ async function shareTema(t){
+  if(CUR&&CUR.id===t.id){scheduleSave();await flushSave();t=CUR}
++ /* v2.2: el audio ya no queda en memoria después de abrir: se lee de la base solo para armar el archivo */
++ const au=hasBytes(t)||t.kind==='demo'?null:await dbAudio(t.id);
++ const sb=i=>t.stems[i]&&t.stems[i].bytes||(au&&au.stems?au.stems[i]:null);
+  const base={app:'i3dNut Separador',name:t.name,kind:t.kind,session:t.session};
+  const data=t.kind==='stems'
+-  ?Object.assign(base,{v:2,size:t.size||0,stems:t.stems.map(x=>x&&x.bytes?{name:x.name||'',type:x.type||'',size:x.bytes.byteLength,audio:b64(x.bytes)}:null)})
+-  :Object.assign(base,{v:1,type:t.type||'',size:t.size||0,audio:t.bytes?b64(t.bytes):null});
++  ?Object.assign(base,{v:2,size:t.size||0,stems:t.stems.map((x,i)=>x&&sb(i)?{name:x.name||'',type:x.type||'',size:sb(i).byteLength,audio:b64(sb(i))}:null)})
++  :Object.assign(base,{v:1,type:t.type||'',size:t.size||0,audio:t.bytes?b64(t.bytes):au&&au.bytes?b64(au.bytes):null});
+  const fname=t.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'sesion';
+  const file=new File([JSON.stringify(data)],fname+'.i3dnut',{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Sesión i3dNut: '+t.name});toast('Sesión compartida');return}}catch(err){if(err&&err.name==='AbortError')return}
+@@ -1004,65 +1059,114 @@
+ const STEMK=['voz','bateria','bajo','resto'];
+ /* v2.1: límite de LIM.file (100 MB = 104.857.600 bytes) por pista en TODAS las entradas, controlado antes de decodificar.
+    URL: se mira content-length y además se corta la descarga en cuanto pasa el límite (no se baja el resto). */
+-async function readCapped(r,ctl){
++/* v2.2: descargas con tiempo máximo y cancelación.
++   - El tiempo máximo (LIM.timeout = 60 s, o timeoutMs en loadStems) cubre la conexión y la descarga completa.
++   - Al vencer o al cancelar se aborta el pedido (AbortController) y se cancela el lector: no queda nada bajando.
++   - El límite de tamaño es independiente: se mira Content-Length y además se cuenta lo que llega (streaming).
++   - Si el servidor anuncia el tamaño, se reserva un solo bloque y se escribe ahí (sin juntar trozos y copiar). */
++let DLN=0,LOADING=null;
++function cancelLoads(motivo){if(!LOADING)return false;LOADING.motivo=LOADING.motivo||motivo;for(const c of LOADING.ctls){try{c.abort()}catch(_){}}return true}
++const cortada=()=>new Error('la descarga se cortó antes de terminar');
++async function readCapped(r,ctl,n){
+  if(!r.body||!r.body.getReader){const b=await r.arrayBuffer();if(b.byteLength>LIM.file)throw tooBig(b.byteLength);return b}
+- const rd=r.body.getReader(),parts=[];let n=0;
+- for(;;){const x=await rd.read();if(x.done)break;n+=x.value.byteLength;if(n>LIM.file){try{ctl.abort()}catch(_){}throw tooBig(0)}parts.push(x.value)}
+- const u=new Uint8Array(n);let o=0;for(const p of parts){u.set(p,o);o+=p.byteLength}return u.buffer;
++ const rd=r.body.getReader();
++ try{
++  const parts=[];let k=0,u=null,o=0;
++  if(n>0){try{u=new Uint8Array(n)}catch(e){throw new Error(MEMTXT)}}
++  for(;;){let x;try{x=await rd.read()}catch(_){throw cortada()}if(x.done)break;
++   k+=x.value.byteLength;if(k>LIM.file)throw tooBig(0);  /* se corta apenas pasa el límite, se haya anunciado o no */
++   if(u&&o+x.value.byteLength<=n){u.set(x.value,o);o+=x.value.byteLength;continue}
++   /* Llegó más de lo anunciado (por ejemplo, respuesta comprimida): se sigue en trozos y se valida el tamaño real */
++   if(u){parts.push(u.subarray(0,o));u=null}
++   parts.push(x.value)}
++  if(u){if(o!==n)throw new Error('descarga incompleta ('+mbTxt(o)+' de '+mbTxt(n)+')');return u.buffer}
++  let out;try{out=new Uint8Array(k)}catch(e){throw new Error(MEMTXT)}let p=0;
++  for(let i=0;i<parts.length;i++){out.set(parts[i],p);p+=parts[i].byteLength;parts[i]=null} /* cada trozo se suelta apenas se copia */
++  return out.buffer;
++ }catch(e){try{rd.cancel().catch(()=>{})}catch(_){}try{ctl.abort()}catch(_){}throw e}
+ }
+-async function toBytes(x){
++async function toBytes(x,lc){
+  if(x==null)return null;
+  if(x instanceof ArrayBuffer){if(x.byteLength>LIM.file)throw tooBig(x.byteLength);if(!x.byteLength)throw new Error('está vacía');return{bytes:x}}
+- if(ArrayBuffer.isView(x)){if(x.byteLength>LIM.file)throw tooBig(x.byteLength);if(!x.byteLength)throw new Error('está vacía');return{bytes:x.buffer.slice(x.byteOffset,x.byteOffset+x.byteLength)}}
++ if(ArrayBuffer.isView(x)){if(x.byteLength>LIM.file)throw tooBig(x.byteLength);if(!x.byteLength)throw new Error('está vacía');
++  /* v2.2: si la vista ocupa todo su buffer se usa tal cual; si es una parte, se copia solo esa parte */
++  return{bytes:x.byteOffset===0&&x.byteLength===x.buffer.byteLength?x.buffer:x.buffer.slice(x.byteOffset,x.byteOffset+x.byteLength)}}
+  if(typeof Blob!=='undefined'&&x instanceof Blob){if(x.size>LIM.file)throw tooBig(x.size);if(!x.size)throw new Error('está vacía');
+-  let bytes;try{bytes=await x.arrayBuffer()}catch(_){throw new Error('no se pudo leer el archivo')}
++  let bytes;try{bytes=await x.arrayBuffer()}catch(e){throw new Error(memErr(e)?MEMTXT:'no se pudo leer el archivo')}
+   if(bytes.byteLength!==x.size)throw new Error('lectura incompleta');return{bytes,name:x.name||'',type:x.type||''}}
+- if(typeof x==='string'){const ctl=typeof AbortController!=='undefined'?new AbortController():null;let r;
+-  try{r=await fetch(x,{credentials:'omit',signal:ctl?ctl.signal:undefined})}catch(_){throw new Error('no se pudo descargar')}
+-  if(!r.ok)throw new Error('descarga falló ('+r.status+')');
+-  const n=+r.headers.get('content-length');if(n>LIM.file){try{ctl&&ctl.abort()}catch(_){}throw tooBig(n)}
+-  let bytes;try{bytes=await readCapped(r,ctl)}catch(e){if(/máximo/.test(e.message))throw e;throw new Error('la descarga se cortó antes de terminar')}
+-  if(n&&bytes.byteLength!==n)throw new Error('descarga incompleta ('+mbTxt(bytes.byteLength)+' de '+mbTxt(n)+')');
+-  if(!bytes.byteLength)throw new Error('está vacía');
+-  return{bytes,type:r.headers.get('content-type')||''}}
++ if(typeof x==='string'){
++  if(typeof AbortController==='undefined')throw new Error('este navegador no permite controlar la descarga');
++  const ctl=new AbortController(),seg=Math.round(lc.timeoutMs/100)/10;let fase='conexion',porTiempo=false;
++  lc.ctls.add(ctl);DLN++;const tm=setTimeout(()=>{porTiempo=true;try{ctl.abort()}catch(_){}},lc.timeoutMs);
++  try{
++   let r;try{r=await fetch(x,{credentials:'omit',signal:ctl.signal})}catch(_){throw new Error('no se pudo descargar')}
++   fase='descarga';
++   if(!r.ok){try{r.body&&r.body.cancel().catch(()=>{})}catch(_){}throw new Error('descarga falló ('+r.status+')')}
++   const n=+r.headers.get('content-length')||0;if(n>LIM.file){try{ctl.abort()}catch(_){}throw tooBig(n)}
++   const bytes=await readCapped(r,ctl,n);
++   if(!bytes.byteLength)throw new Error('está vacía');
++   return{bytes,type:r.headers.get('content-type')||''};
++  }catch(e){
++   if(porTiempo)throw new Error(fase==='conexion'?`el servidor no respondió en ${String(seg).replace('.',',')} s (tiempo máximo)`:`la descarga no terminó en ${String(seg).replace('.',',')} s (tiempo máximo)`);
++   if(lc.motivo)throw new Error(lc.motivo);
++   throw e;
++  }finally{clearTimeout(tm);lc.ctls.delete(ctl);DLN--}
++ }
+  throw new Error('tipo de pista no soportado');
+ }
+ /* loadStems(pistas, opciones) → {ok, mensaje, pistas, sincronia}
+    opciones: name, id; parcial:true para abrir aunque falle alguna pista (por defecto NO: si una falla, no se abre nada
+-   y el tema anterior sigue igual); mismaDuracion:true para rechazar pistas de distinta duración (por defecto se avisa).
+-   Nunca lanza: los errores vuelven en "mensaje" y se muestran en pantalla. */
++   y el tema anterior sigue igual); mismaDuracion:true para rechazar pistas de distinta duración (por defecto se avisa);
++   timeoutMs: tiempo máximo por descarga (por defecto 60.000 ms).
++   Nunca lanza: los errores vuelven en "mensaje" y se muestran en pantalla.
++   v2.2: una carga nueva (loadStems u otro tema) cancela la anterior; i3dSeparador.cancelarCarga() la cancela a mano. */
+ async function loadStems(input,opt){opt=opt||{};
+  const fail=(mensaje,pistas)=>{toast('No se cargaron las pistas: '+mensaje);return{ok:false,mensaje,pistas:pistas||null,sincronia:null}};
+  if(!input||typeof input!=='object')return fail('no llegaron pistas');
+  const arr=Array.isArray(input)?input:STEMK.map(k=>input[k]);
+  if(arr.length!==CH.length)return fail('se esperan 4 pistas: voz, bateria, bajo, resto');
+  if(!arr.some(x=>x!=null))return fail('las 4 pistas están vacías');
+- try{await ensure()}catch(_){return fail('el audio no está disponible')}
+- const got=await Promise.allSettled(arr.map(toBytes));
+- const pre=got.map((r,i)=>({canal:CH[i].n,estado:r.status==='rejected'?'error':r.value?'pendiente':'empty',error:r.status==='rejected'?((r.reason&&r.reason.message)||'error'):''}));
++ const tms=opt.timeoutMs===undefined?LIM.timeout:+opt.timeoutMs;
++ if(!(tms>=100&&tms<=600000))return fail('timeoutMs tiene que estar entre 100 y 600.000 ms');
++ cancelLoads('reemplazada por una carga más nueva');
++ const my=++OPEN,lc={turno:my,ctls:new Set(),timeoutMs:tms,motivo:''};LOADING=lc;
++ const done=r=>{if(LOADING===lc)LOADING=null;return r};
++ const superseded=()=>{const m=lc.motivo||'reemplazada por una carga más nueva';if(m==='carga cancelada')toast('Carga cancelada: el tema abierto sigue igual');return done({ok:false,mensaje:m,pistas:null,sincronia:null})};
++ try{await ensure()}catch(_){return done(fail('el audio no está disponible'))}
++ const got=await Promise.allSettled(arr.map(x=>toBytes(x,lc)));
++ if(my!==OPEN||lc.motivo)return superseded();
++ const pre=got.map((r,i)=>({canal:CH[i].n,estado:r.status==='rejected'?'error':r.value?'pendiente':'empty',error:r.status==='rejected'?errMsg(r.reason):''}));
+  const bad=pre.filter(p=>p.estado==='error');
+- if(bad.length&&!opt.parcial)return fail(bad.map(p=>p.canal+': '+p.error).join(' · '),pre);
+- let size=0;const stems=got.map((r,i)=>{if(r.status==='rejected')return{err:(r.reason&&r.reason.message)||'error'};if(!r.value)return null;
++ if(bad.length&&!opt.parcial)return done(fail(bad.map(p=>p.canal+': '+p.error).join(' · '),pre));
++ let size=0;const stems=got.map((r,i)=>{if(r.status==='rejected')return{err:errMsg(r.reason)};if(!r.value)return null;
+   size+=r.value.bytes.byteLength;return{name:r.value.name||STEMK[i],type:r.value.type||'',size:r.value.bytes.byteLength,bytes:r.value.bytes}});
++ got.length=0;
+  const t={id:opt.id||newId(),name:String(opt.name||'Pistas separadas').slice(0,LIM.name),kind:'stems',stems,size,session:freshSession(),updated:Date.now()};
+  LASTLOAD=null;OPENERR='';
+- const ok=await openTema(t,false,{estricto:!opt.parcial,mismaDuracion:!!opt.mismaDuracion});
++ const ok=await openTema(t,false,{estricto:!opt.parcial,mismaDuracion:!!opt.mismaDuracion,turno:my});
++ if(!ok&&(my!==OPEN||lc.motivo))return superseded();
+  const rep=LASTLOAD;
+- if(!ok)return{ok:false,mensaje:OPENERR,pistas:rep?rep.pistas:pre,sincronia:rep};
+- return{ok:true,mensaje:rep&&rep.aviso||'',pistas:rep.pistas,sincronia:rep};
++ if(!ok)return done({ok:false,mensaje:OPENERR,pistas:rep?rep.pistas:pre,sincronia:rep});
++ return done({ok:true,mensaje:rep&&rep.aviso||'',pistas:rep.pistas,sincronia:rep});
+ }
+-const api={version:'2.1.0-prototipo',loadStems,
++/* Cerrar el tema abierto: guarda la mezcla, detiene todo y suelta el audio decodificado */
++function closeTema(){if(playing)pause();halt();playing=false;$('play').textContent='▶';$('play').setAttribute('aria-label','Reproducir');
++ clearTimeout(saveT);saveFor=null;CUR=null;TRK=newTrk();mode='';dur=0;off=0;SYNC=null;ARR=null;barS=-1;
++ SONG='Sin tema cargado';$('song').textContent=SONG;$('time').textContent='0:00 / 0:00';$('barf').style.width='0%';memRefresh();apply();kick()}
++const api={version:'2.2.0-prototipo',loadStems,
++ /* Cancela la carga en curso (descargas y decodificación pendiente). Devuelve true si había una. */
++ cancelarCarga:()=>{if(!LOADING)return false;cancelLoads('carga cancelada');OPEN++;return true},
++ cerrarTema:async()=>{if(!CUR&&!hasAudio())return false;cancelLoads('reemplazada por otro tema');OPEN++;await flushSave();closeTema();return true},
++ limites:()=>({bytesPorPista:LIM.file,tiempoMaximoMs:LIM.timeout,toleranciaDuracionS:TOL}),
+  sincronia:()=>SYNC?Object.assign({},SYNC,{ultimoArranque:ARR}):{ultimoArranque:ARR},
+- /* Solo para pruebas automáticas: simula fallas que no se pueden provocar desde afuera */
+- _prueba:{cortarPista:i=>{const s=srcs.find(x=>x._i===i);if(!s)return false;s.stop();return true},suspenderAudio:()=>ac?ac.suspend():null},
+  tracks:()=>TRK.map(k=>({canal:k.name,estado:k.state,duracion:+k.dur.toFixed(3),error:k.err})),
+- estado:()=>({modo:mode,reproduciendo:playing,posicion:hasAudio()?+now().toFixed(3):0,duracion:+dur.toFixed(3),tema:CUR?CUR.id:null,bucleActivo:!!RAF}),
++ estado:()=>({modo:mode,reproduciendo:playing,posicion:hasAudio()?+now().toFixed(3):0,duracion:+dur.toFixed(3),tema:CUR?CUR.id:null,bucleActivo:!!RAF,cargando:!!LOADING,descargasActivas:DLN}),
+  picos:()=>ac?{canales:nodes.map(n=>+peakDb(n.an).toFixed(1)),master:+peakDb(mAn).toFixed(1)}:null};
+ window.i3dSeparador=api;
+ 
+ /* Al abrir la app, retomar el último tema usado */
+ idbOpen().then(async()=>{if(!idb)toast('Este navegador no deja guardar: los cambios se pierden al cerrar');else await pendRecover();
+- const all=await dbList();const last=all.sort((a,b)=>(b.updated||0)-(a.updated||0))[0];if(last){$('song').textContent=last.name+' · tocá ▶';PEND=last}});
++ const all=await dbList();const last=all.sort((a,b)=>(b.updated||0)-(a.updated||0))[0];if(last){SONG=last.name+' · tocá ▶';$('song').textContent=SONG;PEND=last}});
+ }
+ </script>
+ </body>

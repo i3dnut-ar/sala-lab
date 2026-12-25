@@ -1,0 +1,196 @@
+{
+ "navegador": "Chromium 158.0.8127.88 headless (Playwright 1.63, Linux)",
+ "fecha": "2026-12-23T23:29:44.562Z",
+ "resultados": [
+  {
+   "id": "1a",
+   "grupo": "1. Bloqueo y luego éxito",
+   "funcion": "Sin escrituras mientras está bloqueada",
+   "tipo": "real",
+   "prueba": "Pestaña v2.1 real abierta con 2 temas; abrir la v2.2.2 en otra pestaña e intentar todas las operaciones (loadStems, ▶, Cargar tema, Importar, fader, cerrarTema y Mis temas)",
+   "esperado": "sigue \"bloqueada\"; nada se abre; 0 transacciones de escritura y 0 put/add/delete/clear en IndexedDB",
+   "obtenido": "estado bloqueada → bloqueada; loadStems rechazado · ▶ tema null · Cargar tema → tema null · Importar → tema null · fader movido · cerrarTema false · Mis temas: 0 botones; escrituras IndexedDB: transacciones 0, operaciones 0",
+   "estado": "aprobado"
+  },
+  {
+   "id": "1b",
+   "grupo": "1. Bloqueo y luego éxito",
+   "funcion": "Termina en \"lista\" y recién ahí se escribe",
+   "tipo": "real",
+   "prueba": "Cerrar la pestaña v2.1; abrir el tema de pistas y mover un fader",
+   "esperado": "\"lista\"; base versión 2 con los 2 temas y todo el audio; las escrituras empiezan recién después de \"lista\"",
+   "obtenido": "lista true; versión 2; temas 2; audio 4586620 de 4586620 bytes; escrituras después de \"lista\": transacciones 2",
+   "estado": "aprobado"
+  },
+  {
+   "id": "1-E",
+   "grupo": "1. Bloqueo y luego éxito",
+   "funcion": "Errores de página",
+   "tipo": "real",
+   "prueba": "Pestaña v2.2.2",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "2a",
+   "grupo": "2. Bloqueo y luego error genérico",
+   "funcion": "Termina en \"error\", no en \"sin-indexeddb\"",
+   "tipo": "simulada",
+   "prueba": "Solicitud controlada: disparar onblocked y después onerror (UnknownError, sin migración en curso)",
+   "esperado": "\"bloqueada\" → \"error\"; aviso que dice que los temas siguen guardados",
+   "obtenido": "eventos disparado/disparado; bloqueada → error; aviso «Mis temasNo se pudo actualizar Mis temas (UnknownError: error genérico simulado). Tus temas siguen guardados en este navegador: recargá la página para reintentar.»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "2b",
+   "grupo": "2. Bloqueo y luego error genérico",
+   "funcion": "No se habilita MEMDB ni se escribe",
+   "tipo": "simulada",
+   "prueba": "Después de 2a, intentar todas las operaciones",
+   "esperado": "nada se abre ni se guarda en memoria temporal (loadStems rechazado, sin tema, Mis temas con el aviso y sin botones); la base simulada no recibe ninguna transacción",
+   "obtenido": "loadStems rechazado · ▶ tema null · Cargar tema → tema null · Importar → tema null · fader movido · cerrarTema false · Mis temas: 0 botones; Mis temas «No se pudo actualizar Mis temas (UnknownError: error genérico simulado). Tus tem…»; transacciones sobre la base simulada 0",
+   "estado": "aprobado"
+  },
+  {
+   "id": "2c",
+   "grupo": "2. Bloqueo y luego error genérico",
+   "funcion": "El caso existía en la v2.2.1",
+   "tipo": "simulada",
+   "prueba": "La misma secuencia sobre anterior/index.v2.2.1.html",
+   "esperado": "la v2.2.1 terminaba en \"sin-indexeddb\" (memoria temporal habilitada)",
+   "obtenido": "v2.2.1: bloqueada → sin-indexeddb; loadStems ABRIÓ · ▶ tema intento · Cargar tema → tema intento · Importar → tema intento · fader movido · cerrarTema true · Mis temas: 5 botones",
+   "estado": "aprobado"
+  },
+  {
+   "id": "3a",
+   "grupo": "3. Sin IndexedDB",
+   "funcion": "Navegador sin IndexedDB desde el inicio",
+   "tipo": "simulada",
+   "prueba": "El entorno quita window.indexedDB; abrir la app y cargar 4 pistas",
+   "esperado": "\"sin-indexeddb\"; funciona en memoria (el tema abre y aparece en Mis temas); no se toca IndexedDB",
+   "obtenido": "estado sin-indexeddb; loadStems ok true; Mis temas «PRUEBA en memoriaPistas separadas · 23/12, 08:29 p. m. · 2.7», 5 botones; escrituras IndexedDB 0",
+   "estado": "aprobado"
+  },
+  {
+   "id": "3b",
+   "grupo": "3. Sin IndexedDB",
+   "funcion": "onerror sin bloqueo previo ni datos (IndexedDB no utilizable)",
+   "tipo": "simulada",
+   "prueba": "Solicitud controlada: onerror (InvalidStateError) sin onblocked ni migración",
+   "esperado": "\"sin-indexeddb\" y la app funciona en memoria (comportamiento de siempre)",
+   "obtenido": "evento disparado; estado sin-indexeddb; loadStems ok true",
+   "estado": "aprobado"
+  },
+  {
+   "id": "3-E",
+   "grupo": "3. Sin IndexedDB",
+   "funcion": "Errores de página",
+   "tipo": "simulada",
+   "prueba": "3a y 3b",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "4a",
+   "grupo": "4. Error de migración",
+   "funcion": "Queda en \"error\" y no escribe",
+   "tipo": "simulada",
+   "prueba": "Base de la v2.1 con 2 temas; la migración falla (escritura en \"audio\" con error); después intentar todas las operaciones",
+   "esperado": "\"error\"; ninguna operación abre; 0 escrituras en IndexedDB después del error",
+   "obtenido": "estado error; loadStems rechazado · ▶ tema null · Cargar tema → tema null · Importar → tema null · fader movido · cerrarTema false · Mis temas: 0 botones; escrituras después del error: transacciones 0, operaciones 0",
+   "estado": "aprobado"
+  },
+  {
+   "id": "4b",
+   "grupo": "4. Error de migración",
+   "funcion": "Datos anteriores conservados",
+   "tipo": "simulada",
+   "prueba": "Leer la base después del error",
+   "esperado": "versión 1 con los mismos temas, mezclas y audio",
+   "obtenido": "versión 1; temas, mezclas y audio idénticos",
+   "estado": "aprobado"
+  },
+  {
+   "id": "4c",
+   "grupo": "4. Error de migración",
+   "funcion": "Reintento",
+   "tipo": "real",
+   "prueba": "Volver a abrir la v2.2.2 sin la falla",
+   "esperado": "\"lista\"; migra completa; el tema abre con su mezcla",
+   "obtenido": "estado lista; versión 2; temas 2; audio 4586620 de 4586620 bytes; Voz 72",
+   "estado": "aprobado"
+  },
+  {
+   "id": "4-E",
+   "grupo": "4. Error de migración",
+   "funcion": "Errores de página",
+   "tipo": "real",
+   "prueba": "Pestaña del reintento",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "5a",
+   "grupo": "5. Eventos tardíos",
+   "funcion": "Éxito tardío después de bloqueo + error",
+   "tipo": "simulada",
+   "prueba": "onblocked → onerror → onsuccess tardío",
+   "esperado": "queda en \"error\"; la conexión tardía se cierra y no se usa (0 transacciones); no se habilitan escrituras",
+   "obtenido": "blocked→bloqueada, error→error, success→error; conexiones cerradas 1; transacciones 0; loadStems rechazado",
+   "estado": "aprobado"
+  },
+  {
+   "id": "5b",
+   "grupo": "5. Eventos tardíos",
+   "funcion": "Éxito y bloqueo tardíos después de \"sin-indexeddb\"",
+   "tipo": "simulada",
+   "prueba": "onerror (sin bloqueo) → onsuccess tardío → onblocked tardío",
+   "esperado": "queda en \"sin-indexeddb\" con memoria; la conexión tardía se cierra y no se usa; no aparece el aviso de bloqueo",
+   "obtenido": "error→sin-indexeddb, success→sin-indexeddb, blocked→sin-indexeddb; conexiones cerradas 1; transacciones 0; aviso «»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "5c",
+   "grupo": "5. Eventos tardíos",
+   "funcion": "Eventos duplicados después de \"lista\"",
+   "tipo": "simulada",
+   "prueba": "onsuccess → onblocked → onerror → onsuccess duplicado",
+   "esperado": "queda en \"lista\"; el duplicado se cierra; sin aviso de bloqueo ni de error",
+   "obtenido": "success→lista, blocked→lista, error→lista, success→lista; conexiones cerradas 1; aviso «»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "5d",
+   "grupo": "5. Eventos tardíos",
+   "funcion": "Bloqueo duplicado y después éxito",
+   "tipo": "simulada",
+   "prueba": "onblocked → onblocked → onsuccess",
+   "esperado": "\"bloqueada\" → \"lista\", sin cierres de más",
+   "obtenido": "blocked→bloqueada, blocked→bloqueada, success→lista; conexiones cerradas 0",
+   "estado": "aprobado"
+  },
+  {
+   "id": "5e",
+   "grupo": "5. Eventos tardíos",
+   "funcion": "Conexión invalidada por otra pestaña: no se reactiva",
+   "tipo": "real",
+   "prueba": "Con un tema abierto, otra pestaña real abre la base en versión 3; después mover un fader e intentar todas las operaciones",
+   "esperado": "\"cerrada\"; 0 escrituras en IndexedDB; nada se abre",
+   "obtenido": "otra pestaña: versión 3; estado cerrada; loadStems rechazado · ▶ tema abierta · Cargar tema → tema abierta · Importar → tema abierta · fader movido · cerrarTema true · Mis temas: 0 botones; escrituras después: transacciones 0, operaciones 0",
+   "estado": "aprobado"
+  },
+  {
+   "id": "5-E",
+   "grupo": "5. Eventos tardíos",
+   "funcion": "Errores de página",
+   "tipo": "real",
+   "prueba": "Pestaña de 5e",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  }
+ ]
+}

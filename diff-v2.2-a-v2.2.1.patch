@@ -1,0 +1,159 @@
+--- anterior/index.v2.2.html	2026-12-23 19:33:19.115929620 -0300
++++ index.html	2026-12-23 19:34:27.139901941 -0300
+@@ -700,6 +700,7 @@
+ }
+ $('file').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
++ if(!dbOk()){toast(dbMsg());return}
+  if(f.size>LIM.file){toast(`El archivo pesa ${(f.size/1048576).toFixed(0)} MB: el máximo es ${LIM.file/1048576} MB`);return}
+  try{await ensure()}catch(_){return}
+  const dup=(await dbList()).find(t=>t.kind==='file'&&t.name===f.name&&t.size===f.size);
+@@ -799,27 +800,61 @@
+   if(t.bytes instanceof ArrayBuffer){A.put({id:t.id,bytes:t.bytes});delete t.bytes;c.update(t)}
+   else if(Array.isArray(t.stems)&&t.stems.some(x=>x&&x.bytes)){A.put({id:t.id,stems:t.stems.map(x=>x&&x.bytes?x.bytes:null)});t.stems=t.stems.map(x=>x&&x.bytes?{name:x.name||'',type:x.type||'',size:x.size||x.bytes.byteLength}:x);c.update(t)}
+   c.continue()}}
+-const idbOpen=()=>new Promise(ok=>{try{const r=indexedDB.open('i3d-separador',2);
+- r.onupgradeneeded=e=>{const d=r.result;if(e.oldVersion<1)d.createObjectStore('temas',{keyPath:'id'});if(e.oldVersion<2){d.createObjectStore('audio',{keyPath:'id'});if(e.oldVersion>=1)idbMigrar(r.transaction)}};
+- r.onsuccess=()=>{idb=r.result;idb.onversionchange=()=>{try{idb.close()}catch(_){}};ok(idb)};r.onerror=()=>ok(null);r.onblocked=()=>ok(null)}catch(_){ok(null)}});
++/* v2.2.1: estado del almacenamiento. Nunca se cambia solo entre IndexedDB y memoria mientras hay una apertura pendiente.
++   abriendo → lista | bloqueada → lista | error | sin-indexeddb.  Además: cerrada (otra pestaña abrió una versión más nueva).
++   - bloqueada: otra pestaña con una versión anterior tiene la base abierta y no deja migrar. Se espera (sin resolver con null)
++     y se avisa que hay que cerrar esa pestaña. Al liberarse, la migración termina y recién ahí se habilita la app.
++   - error: la migración o la apertura falló con datos existentes. La migración va en una sola transacción: si falla,
++     la base vuelve entera a como estaba (no se pierde ni se duplica nada). Se avisa; Mis temas no se muestra vacía.
++   - sin-indexeddb: el navegador no permite usar IndexedDB (no hay datos accesibles). Solo en ese caso se usa MEMDB.
++   Mientras no esté "lista" (o "sin-indexeddb") no se abre, guarda, edita ni borra ningún tema. */
++let DBST='abriendo',DBERR='';
++const dbOk=()=>DBST==='lista'||DBST==='sin-indexeddb';
++const MEMMODE=()=>DBST==='sin-indexeddb';
++const dbLive=()=>DBST==='lista'&&!!idb;
++function dbMsg(){return DBST==='bloqueada'?'Hay otra pestaña de i3dNut Separador abierta con una versión anterior. Cerrala para terminar de actualizar Mis temas; mientras tanto no se pueden abrir ni guardar temas.'
++ :DBST==='error'?'No se pudo actualizar Mis temas ('+DBERR+'). Tus temas siguen guardados en este navegador: recargá la página para reintentar.'
++ :DBST==='cerrada'?'Se abrió una versión más nueva de i3dNut Separador en otra pestaña. Recargá esta pestaña para seguir guardando.'
++ :DBST==='abriendo'?'Abriendo Mis temas… esperá un momento.':''}
++function dbBanner(){const p=$('prog'),on=DBST==='bloqueada'||DBST==='error'||DBST==='cerrada';
++ if(on){p.dataset.db='1';p.innerHTML='<strong>Mis temas</strong><span></span>';p.querySelector('span').textContent=dbMsg();p.hidden=false}
++ else if(p.dataset.db){delete p.dataset.db;p.hidden=true;p.innerHTML=''}}
++function dbSet(st,err){const prev=DBST;DBST=st;DBERR=err||'';dbBanner();if(!$('lib').hidden)libRender();
++ if(prev==='bloqueada'&&st==='lista')toast('Listo: Mis temas quedó actualizado. Ya podés abrir y guardar temas.')}
++const idbOpen=()=>new Promise(ok=>{
++ if(typeof indexedDB==='undefined'||!indexedDB){dbSet('sin-indexeddb');return ok(false)}
++ let r,upg=false,oldV=0;
++ try{r=indexedDB.open('i3d-separador',2)}catch(_){dbSet('sin-indexeddb');return ok(false)}
++ const vigente=()=>DBST==='abriendo'||DBST==='bloqueada'; /* una respuesta tardía no cambia una decisión ya tomada */
++ r.onupgradeneeded=e=>{upg=true;oldV=e.oldVersion;const d=r.result;if(e.oldVersion<1)d.createObjectStore('temas',{keyPath:'id'});if(e.oldVersion<2){d.createObjectStore('audio',{keyPath:'id'});if(e.oldVersion>=1)idbMigrar(r.transaction)}};
++ r.onblocked=()=>{if(vigente())dbSet('bloqueada')};  /* no se resuelve: se sigue esperando la misma solicitud */
++ r.onsuccess=()=>{const d=r.result;if(!vigente()){try{d.close()}catch(_){}return ok(false)}
++  idb=d;d.onversionchange=()=>{try{d.close()}catch(_){}if(idb===d){idb=null;dbSet('cerrada')}};
++  dbSet('lista');ok(true)};
++ r.onerror=e=>{const er=r.error,nm=(er&&er.name)||'Error';try{e.preventDefault()}catch(_){}
++  if(!vigente())return ok(false);
++  if((upg&&oldV>=1)||nm==='VersionError'||nm==='AbortError')dbSet('error',nm+(er&&er.message?': '+er.message:''));
++  else dbSet('sin-indexeddb');
++  ok(false)};
++});
+ /* Escritura confirmada recién cuando la transacción termina (oncomplete); devuelve true o false */
+ const txw=(stores,fn)=>new Promise(ok=>{try{const x=idb.transaction(stores,'readwrite');fn(x);x.oncomplete=()=>ok(true);x.onerror=x.onabort=()=>{dbErr=(x.error&&x.error.name)||'Error';ok(false)}}catch(e){dbErr=(e&&e.name)||'Error';ok(false)}});
+ const dbGetIn=(store,id)=>new Promise(ok=>{try{const r=idb.transaction(store).objectStore(store).get(id);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)}catch(_){ok(null)}});
+-const dbGet=id=>!idb?Promise.resolve(MEMDB.get(id)||null):dbGetIn('temas',id);
+-const dbAudio=id=>!idb?Promise.resolve(null):dbGetIn('audio',id);
++const dbGet=id=>MEMMODE()?Promise.resolve(MEMDB.get(id)||null):dbLive()?dbGetIn('temas',id):Promise.resolve(null);
++const dbAudio=id=>dbLive()?dbGetIn('audio',id):Promise.resolve(null);
+ const meta=t=>({id:t.id,name:t.name,kind:t.kind,size:t.size||0,updated:t.updated||0});
+-const dbList=()=>new Promise(ok=>{if(!idb)return ok([...MEMDB.values()].map(meta));const out=[];try{const r=idb.transaction('temas').objectStore('temas').openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(meta(c.value));c.continue()}else ok(out)};r.onerror=()=>ok(out)}catch(_){ok(out)}});
++const dbList=()=>new Promise(ok=>{if(MEMMODE())return ok([...MEMDB.values()].map(meta));if(!dbLive())return ok([]);const out=[];try{const r=idb.transaction('temas').objectStore('temas').openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(meta(c.value));c.continue()}else ok(out)};r.onerror=()=>ok(out)}catch(_){ok(out)}});
+ /* ¿El tema trae audio en memoria que todavía no está guardado? */
+ const hasBytes=t=>t.bytes instanceof ArrayBuffer||(Array.isArray(t.stems)&&t.stems.some(x=>x&&x.bytes instanceof ArrayBuffer));
+ const metaRec=t=>{const m=Object.assign({},t);delete m.bytes;if(Array.isArray(t.stems))m.stems=t.stems.map(x=>!x?null:x.bytes?{name:x.name||'',type:x.type||'',size:x.size||x.bytes.byteLength}:Object.assign({},x));return m};
+ const audioRec=t=>t.kind==='file'?{id:t.id,bytes:t.bytes}:{id:t.id,stems:t.stems.map(x=>x&&x.bytes instanceof ArrayBuffer?x.bytes:null)};
+ /* Suelta el audio comprimido de la memoria una vez que quedó guardado en la base */
+ function releaseBytes(t){delete t.bytes;if(Array.isArray(t.stems))t.stems=t.stems.map(x=>!x?null:x.bytes?{name:x.name||'',type:x.type||'',size:x.size||x.bytes.byteLength}:x)}
+-const dbPut=async t=>{if(!idb){MEMDB.set(t.id,t);return true}
++const dbPut=async t=>{if(MEMMODE()){MEMDB.set(t.id,t);return true}if(!dbLive()){dbErr='NoDisponible';return false}
+  if(!hasBytes(t))return txw('temas',x=>x.objectStore('temas').put(metaRec(t)));
+  const ok=await txw(['temas','audio'],x=>{x.objectStore('temas').put(metaRec(t));x.objectStore('audio').put(audioRec(t))});
+  if(ok)releaseBytes(t);return ok};
+-const dbDel=async id=>{if(!idb){MEMDB.delete(id);return true}return txw(['temas','audio'],x=>{x.objectStore('temas').delete(id);x.objectStore('audio').delete(id)})};
++const dbDel=async id=>{if(MEMMODE()){MEMDB.delete(id);return true}if(!dbLive()){dbErr='NoDisponible';return false}return txw(['temas','audio'],x=>{x.objectStore('temas').delete(id);x.objectStore('audio').delete(id)})};
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
+ const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ const freshSession=()=>({st:CH.map(()=>({v:UNITY,pan:0,m:false,s:false,eq:[0,0,0]})),mv:UNITY,TV:-1,REF:-14,mem:{}});
+@@ -869,7 +904,7 @@
+  if(t===CUR){const mem=t.session.mem;t.session=capture();t.session.mem=mem}
+  t.updated=Date.now();return queuePut(t);
+ }
+-function saveFail(){const n=Date.now();if(n-warnT<10000)return;warnT=n;toast(dbErr==='QuotaExceededError'?'Sin espacio para guardar: borrá temas en Mis temas':'No se pudo guardar la mezcla en el celular')}
++function saveFail(){const n=Date.now();if(n-warnT<10000)return;warnT=n;if(!dbOk()){toast(dbMsg());return}toast(dbErr==='QuotaExceededError'?'Sin espacio para guardar: borrá temas en Mis temas':'No se pudo guardar la mezcla en el celular')}
+ addEventListener('pagehide',()=>{pendWrite();flushSave()});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){pendWrite();flushSave()}else if(ac&&ac.state!=='running'&&playing)ac.resume().catch(()=>{})});
+ 
+@@ -957,6 +992,7 @@
+    el viejo se descarta y sus descargas se cancelan. Así una carga vieja nunca pisa a una nueva. */
+ async function openTema(t,isNew,opts){opts=opts||{};
+  if(!t)return false;
++ if(!dbOk()){OPENERR=dbMsg();toast(OPENERR);return false} /* v2.2.1: nada se abre ni se guarda mientras la base no esté lista */
+  const my=opts.turno||(cancelLoads('reemplazada por otro tema'),++OPEN);
+  try{await ensure()}catch(_){return false}
+  await flushSave();
+@@ -979,6 +1015,7 @@
+ const when=ms=>ms?new Date(ms).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Sin cambios';
+ const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ async function libRender(){
++ if(!dbOk()){const m=document.createElement('p');m.className='empty';m.textContent=dbMsg();$('libl').replaceChildren(m);return} /* nunca una lista vacía engañosa */
+  let all=await dbList();if(!all.some(t=>t.id==='demo'))all.push(meta(demoTema()));
+  all.sort((a,b)=>(b.updated||0)-(a.updated||0));
+  $('libl').innerHTML=all.map(t=>`<div class="li${CUR&&CUR.id===t.id?' cur':''}"><button class="key lo" data-o="${esc(t.id)}">${esc(t.name)}<small>${t.kind==='demo'?'Demo · ':t.kind==='stems'?'Pistas separadas · ':''}${when(t.updated)}${t.size?' · '+(t.size/1048576).toFixed(1)+' MB':''}</small></button><button class="key ls" data-s="${esc(t.id)}">Compartir</button>${t.id==='demo'?'':`<button class="key ld" data-d="${esc(t.id)}">Borrar</button>`}</div>`).join('')||'<p class="empty">Todavía no guardaste temas.</p>';
+@@ -988,6 +1025,7 @@
+ $('libx').addEventListener('click',()=>{$('lib').hidden=true});
+ $('lib').addEventListener('click',e=>{if(e.target===$('lib'))$('lib').hidden=true});
+ $('libl').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
++ if(!dbOk()){toast(dbMsg());return}
+  if(b.dataset.o){if(CUR&&CUR.id===b.dataset.o){$('lib').hidden=true;return}const t=await getT(b.dataset.o);if(t)openTema(t)}
+  if(b.dataset.s){const t=CUR&&CUR.id===b.dataset.s?CUR:await getT(b.dataset.s);if(t)shareTema(t)}
+  if(b.dataset.d){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='¿Seguro?';return}
+@@ -1019,6 +1057,7 @@
+ $('shcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('shc').value);toast('Código copiado')}catch(_){$('shc').select();toast('Seleccioná y copiá el código')}});
+ /* Importar (v2): valida todo antes de abrir; si algo falla no se guarda nada y el tema abierto queda igual */
+ $('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
++ if(!dbOk()){toast(dbMsg());return}
+  if(f.size>LIM.imp){toast(`No se importó: el archivo supera ${LIM.imp/1048576} MB`);return}
+  let d;try{d=JSON.parse(await f.text())}catch(_){toast('No se importó: el archivo está incompleto o dañado');return}
+  try{
+@@ -1126,6 +1165,7 @@
+  const arr=Array.isArray(input)?input:STEMK.map(k=>input[k]);
+  if(arr.length!==CH.length)return fail('se esperan 4 pistas: voz, bateria, bajo, resto');
+  if(!arr.some(x=>x!=null))return fail('las 4 pistas están vacías');
++ if(!dbOk())return fail(dbMsg());
+  const tms=opt.timeoutMs===undefined?LIM.timeout:+opt.timeoutMs;
+  if(!(tms>=100&&tms<=600000))return fail('timeoutMs tiene que estar entre 100 y 600.000 ms');
+  cancelLoads('reemplazada por una carga más nueva');
+@@ -1153,20 +1193,25 @@
+ function closeTema(){if(playing)pause();halt();playing=false;$('play').textContent='▶';$('play').setAttribute('aria-label','Reproducir');
+  clearTimeout(saveT);saveFor=null;CUR=null;TRK=newTrk();mode='';dur=0;off=0;SYNC=null;ARR=null;barS=-1;
+  SONG='Sin tema cargado';$('song').textContent=SONG;$('time').textContent='0:00 / 0:00';$('barf').style.width='0%';memRefresh();apply();kick()}
+-const api={version:'2.2.0-prototipo',loadStems,
++const api={version:'2.2.1-prototipo',loadStems,
+  /* Cancela la carga en curso (descargas y decodificación pendiente). Devuelve true si había una. */
+  cancelarCarga:()=>{if(!LOADING)return false;cancelLoads('carga cancelada');OPEN++;return true},
+  cerrarTema:async()=>{if(!CUR&&!hasAudio())return false;cancelLoads('reemplazada por otro tema');OPEN++;await flushSave();closeTema();return true},
+  limites:()=>({bytesPorPista:LIM.file,tiempoMaximoMs:LIM.timeout,toleranciaDuracionS:TOL}),
+  sincronia:()=>SYNC?Object.assign({},SYNC,{ultimoArranque:ARR}):{ultimoArranque:ARR},
+  tracks:()=>TRK.map(k=>({canal:k.name,estado:k.state,duracion:+k.dur.toFixed(3),error:k.err})),
+- estado:()=>({modo:mode,reproduciendo:playing,posicion:hasAudio()?+now().toFixed(3):0,duracion:+dur.toFixed(3),tema:CUR?CUR.id:null,bucleActivo:!!RAF,cargando:!!LOADING,descargasActivas:DLN}),
++ estado:()=>({modo:mode,reproduciendo:playing,posicion:hasAudio()?+now().toFixed(3):0,duracion:+dur.toFixed(3),tema:CUR?CUR.id:null,bucleActivo:!!RAF,cargando:!!LOADING,descargasActivas:DLN,almacenamiento:DBST}),
+  picos:()=>ac?{canales:nodes.map(n=>+peakDb(n.an).toFixed(1)),master:+peakDb(mAn).toFixed(1)}:null};
+ window.i3dSeparador=api;
+ 
+ /* Al abrir la app, retomar el último tema usado */
+-idbOpen().then(async()=>{if(!idb)toast('Este navegador no deja guardar: los cambios se pierden al cerrar');else await pendRecover();
+- const all=await dbList();const last=all.sort((a,b)=>(b.updated||0)-(a.updated||0))[0];if(last){SONG=last.name+' · tocá ▶';$('song').textContent=SONG;PEND=last}});
++idbOpen().then(async()=>{
++ if(DBST==='sin-indexeddb')toast('Este navegador no deja guardar: los cambios se pierden al cerrar');
++ if(!dbOk())return;  /* error: queda el aviso; los temas siguen en la base */
++ if(DBST==='lista')await pendRecover();
++ const all=await dbList();const last=all.sort((a,b)=>(b.updated||0)-(a.updated||0))[0];if(last&&!CUR){SONG=last.name+' · tocá ▶';$('song').textContent=SONG;PEND=last}
++ if(!$('lib').hidden)libRender();
++});
+ }
+ </script>
+ </body>

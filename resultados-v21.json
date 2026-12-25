@@ -1,0 +1,278 @@
+{
+ "navegador": "Chromium 158.0.8127.88 headless (Playwright 1.63, Linux)",
+ "fecha": "2026-12-23T23:33:24.637Z",
+ "resultados": [
+  {
+   "id": "L1",
+   "funcion": "Límite de 100 MB",
+   "prueba": "ArrayBuffer de exactamente 100 MB (WAV válido, 9:54 de silencio)",
+   "esperado": "se acepta y abre",
+   "obtenido": "ok true, Voz ok 594.431 s, decodificaciones 1, 965 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L2",
+   "funcion": "Límite de 100 MB",
+   "prueba": "ArrayBuffer de 100 MB + 1 byte",
+   "esperado": "se rechaza antes de decodificar, con aviso, y el tema abierto no cambia",
+   "obtenido": "ok false; mensaje «Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; aviso en pantalla «No se cargaron las pistas: Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; decodificaciones 0; tema sin cambios; 5 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L3",
+   "funcion": "Límite de 100 MB",
+   "prueba": "Blob de exactamente 100 MB",
+   "esperado": "se acepta y abre",
+   "obtenido": "ok true, Voz ok 594.431 s, decodificaciones 1, 1313 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L4",
+   "funcion": "Límite de 100 MB",
+   "prueba": "Blob (File) de 100 MB + 1 byte",
+   "esperado": "se rechaza antes de decodificar, con aviso, y el tema abierto no cambia",
+   "obtenido": "ok false; mensaje «Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; aviso en pantalla «No se cargaron las pistas: Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; decodificaciones 0; tema sin cambios; 63 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L5",
+   "funcion": "Límite de 100 MB",
+   "prueba": "Vista Uint8Array de 100 MB + 1 byte sobre un buffer mayor",
+   "esperado": "se rechaza antes de decodificar, con aviso, y el tema abierto no cambia",
+   "obtenido": "ok false; mensaje «Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; aviso en pantalla «No se cargaron las pistas: Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; decodificaciones 0; tema sin cambios; 6 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L6",
+   "funcion": "Límite de 100 MB",
+   "prueba": "Vista Uint8Array válida (pista real dentro de un buffer mayor)",
+   "esperado": "se acepta y abre",
+   "obtenido": "ok true, Voz ok 8 s, decodificaciones 1, 43 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L7",
+   "funcion": "Límite de 100 MB",
+   "prueba": "URL a un WAV de exactamente 100 MB",
+   "esperado": "se acepta y abre",
+   "obtenido": "ok true, Voz ok 594.431 s, decodificaciones 1, 1406 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L8",
+   "funcion": "Límite de 100 MB",
+   "prueba": "URL a un archivo de 100 MB + 1 byte (con Content-Length)",
+   "esperado": "se rechaza antes de decodificar, con aviso, y el tema abierto no cambia",
+   "obtenido": "ok false; mensaje «Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; aviso en pantalla «No se cargaron las pistas: Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; decodificaciones 0; tema sin cambios; 13 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L9",
+   "funcion": "Límite de 100 MB",
+   "prueba": "URL de 300 MB sin Content-Length (el tamaño se conoce recién al bajar)",
+   "esperado": "se rechaza antes de decodificar, con aviso, y el tema abierto no cambia",
+   "obtenido": "ok false; mensaje «Voz: pesa más de 100 MB: el máximo es 100 MB por pista»; aviso en pantalla «No se cargaron las pistas: Voz: pesa más de 100 MB: el máximo es 100 MB por pista»; decodificaciones 0; tema sin cambios; 265 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L10",
+   "funcion": "Límite de 100 MB",
+   "prueba": "Pista vacía (0 bytes)",
+   "esperado": "se rechaza antes de decodificar, con aviso, y el tema abierto no cambia",
+   "obtenido": "ok false; mensaje «Voz: está vacía»; aviso en pantalla «No se cargaron las pistas: Voz: está vacía»; decodificaciones 0; tema sin cambios; 5 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L9b",
+   "funcion": "Descarga cortada al pasar el límite",
+   "prueba": "Bytes que el servidor llegó a mandar en L9 (de 300 MB)",
+   "esperado": "la conexión se corta poco después de 100 MB, sin bajar los 300 MB",
+   "obtenido": "107.8 MB enviados de 300 MB",
+   "estado": "aprobado"
+  },
+  {
+   "id": "L-E",
+   "funcion": "Errores de página",
+   "prueba": "Durante L1–L10",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F1",
+   "funcion": "Carga fallida",
+   "prueba": "Red caída en una pista (pedido abortado) (modo por defecto)",
+   "esperado": "no abre; avisa qué pista falló y por qué; consola, pistas y faders quedan como estaban",
+   "obtenido": "ok false; «Batería: no se pudo descargar» [Batería: no se pudo descargar]; aviso «No se cargaron las pistas: Batería: no se pudo descargar»; tema igual; pistas iguales; faders iguales",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F2",
+   "funcion": "Carga fallida",
+   "prueba": "Descarga incompleta (el servidor corta a la mitad) (modo por defecto)",
+   "esperado": "no abre; avisa qué pista falló y por qué; consola, pistas y faders quedan como estaban",
+   "obtenido": "ok false; «Bajo: la descarga se cortó antes de terminar» [Bajo: la descarga se cortó antes de terminar]; aviso «No se cargaron las pistas: Bajo: la descarga se cortó antes de terminar»; tema igual; pistas iguales; faders iguales",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F3",
+   "funcion": "Carga fallida",
+   "prueba": "URL inexistente (404) (modo por defecto)",
+   "esperado": "no abre; avisa qué pista falló y por qué; consola, pistas y faders quedan como estaban",
+   "obtenido": "ok false; «Resto: descarga falló (404)» [Resto: descarga falló (404)]; aviso «No se cargaron las pistas: Resto: descarga falló (404)»; tema igual; pistas iguales; faders iguales",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F4",
+   "funcion": "Carga fallida",
+   "prueba": "Una pista no es audio (falla al decodificar) (modo por defecto)",
+   "esperado": "no abre; avisa qué pista falló y por qué; consola, pistas y faders quedan como estaban",
+   "obtenido": "ok false; «Voz: formato no reconocido (probá con MP3 o WAV)» [Voz: formato no reconocido (probá con MP3 o WAV)]; aviso «No se pudo abrir: Voz: formato no reconocido (probá con MP3 o WAV)»; tema igual; pistas iguales; faders iguales",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F5",
+   "funcion": "Carga fallida",
+   "prueba": "Tipo de entrada no soportado (número) (modo por defecto)",
+   "esperado": "no abre; avisa qué pista falló y por qué; consola, pistas y faders quedan como estaban",
+   "obtenido": "ok false; «Voz: tipo de pista no soportado» [Voz: tipo de pista no soportado]; aviso «No se cargaron las pistas: Voz: tipo de pista no soportado»; tema igual; pistas iguales; faders iguales",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F6",
+   "funcion": "Carga fallida",
+   "prueba": "Cantidad de pistas incorrecta (modo por defecto)",
+   "esperado": "no abre; avisa qué pista falló y por qué; consola, pistas y faders quedan como estaban",
+   "obtenido": "ok false; «se esperan 4 pistas: voz, bateria, bajo, resto»; aviso «No se cargaron las pistas: se esperan 4 pistas: voz, bateria, bajo, resto»; tema igual; pistas iguales; faders iguales",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F7",
+   "funcion": "Carga parcial",
+   "prueba": "Con parcial:true y Batería que no baja",
+   "esperado": "abre con 3 pistas; Batería marcada con error; aviso",
+   "obtenido": "ok true; Voz ok, Batería error, Bajo ok, Resto ok; canal Batería error; aviso «No se pudo cargar Batería (no se pudo descargar): ese canal queda en silencio.»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F-E",
+   "funcion": "Errores de página",
+   "prueba": "Durante F1–F7",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "S1",
+   "funcion": "Cuatro pistas coherentes",
+   "prueba": "Cargar las 4 pistas de anulación (8 s cada una)",
+   "esperado": "coherente, sin aviso; misma cantidad de muestras",
+   "obtenido": "ok true; coherente true; aviso «»; muestras 352800/352800/352800/352800; frecuencia 44100 Hz",
+   "estado": "aprobado"
+  },
+  {
+   "id": "S2",
+   "funcion": "Play, Pause, Stop y Seek sincronizados",
+   "prueba": "Play; pausa; reanudar; 3 búsquedas con la barra; −5 s con teclado; Stop; Play. En cada arranque se leen el instante y la posición de las 4 fuentes, y el master",
+   "esperado": "las 4 fuentes con el mismo instante y la misma posición; master ≤ −80 dBFS (anulación); en pausa la posición no avanza; Stop vuelve a 0",
+   "obtenido": "play: 4 fuentes en 0.261882 s desde 0 s, iguales, master -97.8 · reanudar: 4 fuentes en 1.541882 s desde 0.870091 s, iguales, master -97.8 · buscar 20 %: 4 fuentes en 2.331361 s desde 1.6 s, iguales, master -97.8 · buscar 75 %: 4 fuentes en 2.981519 s desde 6 s, iguales, master -97.8 · buscar 40 %: 4 fuentes en 3.620068 s desde 3.2 s, iguales, master -97.9 · teclado −5 s: 4 fuentes en 4.281837 s desde 0 s, iguales, master -97.8 · play tras stop: 4 fuentes en 5.010363 s desde 0 s, iguales, master -97.8 · pausa 0.87→0.87 · stop: posición 0, reproduciendo false",
+   "estado": "aprobado"
+  },
+  {
+   "id": "S3",
+   "funcion": "Pistas de distinta duración",
+   "prueba": "Resto de 4 s y las demás de 8 s",
+   "esperado": "abre, avisa la diferencia, no recorta (Resto sigue con 4 s y su cantidad de muestras), duración total 8 s",
+   "obtenido": "ok true; coherente false; diferencia Resto 4 s; muestras Resto 176400 (la mitad de 352800); aviso «Las pistas no duran lo mismo: Resto dura 4,00 s y la más larga 8,00 s. No se recortó ni se movió nada; todas arrancan juntas, y la diferencia puede estar al principio o al final.»; duración 8 s",
+   "estado": "aprobado"
+  },
+  {
+   "id": "S4",
+   "funcion": "Pista más corta que la posición",
+   "prueba": "Mismo tema, desde 5 s con Bajo en Mute (Resto ya terminó)",
+   "esperado": "arrancan 3 fuentes juntas (Resto no) y Voz/Batería se anulan",
+   "obtenido": "fuentes Voz, Batería, Bajo (mismo instante y posición); master -103.8 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "S5",
+   "funcion": "Exigir misma duración",
+   "prueba": "Las mismas pistas con mismaDuracion:true",
+   "esperado": "se rechaza con el motivo y no abre",
+   "obtenido": "ok false; «Las pistas no duran lo mismo: Resto dura 4,00 s y la más larga 8,00 s. No se recortó ni se movió nada; todas arrancan juntas, y la diferencia puede estar al principio o al final.»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "S6",
+   "funcion": "Diferencia dentro de la tolerancia",
+   "prueba": "Resto 50 ms más corto (tolerancia 100 ms)",
+   "esperado": "coherente, sin aviso, sin recorte",
+   "obtenido": "ok true; coherente true; diferencia 0.05 s; aviso «»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "S-E",
+   "funcion": "Errores de página",
+   "prueba": "Durante S1–S6",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "P1",
+   "funcion": "Falla de una pista durante la reproducción",
+   "prueba": "A los 0,8 s se corta la fuente de Voz (simulado desde el entorno de pruebas)",
+   "esperado": "se pausa todo, Voz queda con error y marcada, aviso claro",
+   "obtenido": "cortada true; reproduciendo false; posición 0.763; Voz error (dejó de sonar antes de terminar); canal error; aviso «Voz: dejó de sonar antes de terminar (en 0:00). Se pausó todo para no desincronizar. Tocá ▶ para seguir sin esa pista.»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "P2",
+   "funcion": "Seguir después de la falla",
+   "prueba": "▶ después de P1, con Batería en Mute",
+   "esperado": "arrancan 3 fuentes (sin Voz) desde la posición de la pausa; Bajo y Resto se anulan",
+   "obtenido": "fuentes Batería, Bajo, Resto desde 0.762698 s (iguales); master -103.8 dBFS; reproduciendo true",
+   "estado": "aprobado"
+  },
+  {
+   "id": "P3",
+   "funcion": "Interrupción del audio del dispositivo",
+   "prueba": "Suspender el AudioContext mientras suena (simulado desde el entorno de pruebas, como una llamada en iOS); después ▶",
+   "esperado": "pausa todo y avisa; ▶ retoma",
+   "obtenido": "tras suspender: reproduciendo false, aviso «Se interrumpió el audio del dispositivo: quedó en pausa en 0:01. Tocá ▶ para seguir.»; tras ▶: reproduciendo true, posición 1.572→2.021",
+   "estado": "aprobado"
+  },
+  {
+   "id": "P-E",
+   "funcion": "Errores de página",
+   "prueba": "Durante P1–P3",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "G1",
+   "funcion": "Guardado y recuperación de mezcla (pistas reales)",
+   "prueba": "Voz −3 pasos, Batería paneo izquierda, Solo en Bajo, EQ graves +2 dB en Resto, memoria B; recargar y abrir desde Mis temas",
+   "esperado": "misma mezcla, memoria B y 4 pistas",
+   "obtenido": "antes {\"v\":\"72/78/78/78\",\"pan\":\"0/-100/0/0\",\"solo\":\"false/false/true/false\",\"eqResto\":true,\"memB\":true}; después {\"v\":\"72/78/78/78\",\"pan\":\"0/-100/0/0\",\"solo\":\"false/false/true/false\",\"eqResto\":true,\"memB\":true}; pistas ok/ok/ok/ok",
+   "estado": "aprobado"
+  },
+  {
+   "id": "G2",
+   "funcion": "Reproducción después de recuperar",
+   "prueba": "Volver la mezcla a plano y reproducir",
+   "esperado": "master ≤ −80 dBFS (siguen alineadas)",
+   "obtenido": "master -97.5 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "G-E",
+   "funcion": "Errores de página",
+   "prueba": "Durante G1–G2",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  }
+ ]
+}

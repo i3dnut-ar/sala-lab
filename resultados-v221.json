@@ -1,0 +1,186 @@
+{
+ "navegador": "Chromium 158.0.8127.88 headless (Playwright 1.63, Linux)",
+ "fecha": "2026-12-23T23:30:41.226Z",
+ "resultados": [
+  {
+   "id": "A1",
+   "grupo": "Prueba A — pestaña v2.1 abierta",
+   "funcion": "La migración queda bloqueada",
+   "tipo": "automatizada",
+   "prueba": "v2.1 abierta con 2 temas guardados (simple y de 4 pistas); abrir v2.2.1 en otra pestaña del mismo dominio",
+   "esperado": "almacenamiento \"bloqueada\"; aviso fijo que pide cerrar la pestaña anterior; Mis temas muestra el aviso, no una lista vacía; la base sigue en versión 1",
+   "obtenido": "almacenamiento bloqueada; aviso «Mis temasHay otra pestaña de i3dNut Separador abierta con una versión anterior. Cerrala para terminar de actualizar Mis temas; mientras tanto no se pueden abrir ni guardar temas.»; Mis temas «Hay otra pestaña de i3dNut Separador abierta con una versión anterior. Cerrala para terminar de actualizar Mis temas; mientras tanto no se pueden abrir ni guardar temas.»; base de la v2.1: versión 1, 2 temas",
+   "estado": "aprobado"
+  },
+  {
+   "id": "B1",
+   "grupo": "Prueba B — operaciones durante el bloqueo",
+   "funcion": "Guardar, editar, eliminar y cambiar de tema durante el bloqueo",
+   "tipo": "automatizada",
+   "prueba": "En la v2.2.1 bloqueada: loadStems, ▶ (abrir último tema o demo), Cargar tema, Importar sesión, mover un fader, cerrarTema y Mis temas",
+   "esperado": "ninguna operación abre, guarda ni borra; cada intento avisa; sigue \"bloqueada\"; después de migrar, la base tiene solo los 2 temas de la v2.1 (nada de la v2.2.1 ni de memoria temporal)",
+   "obtenido": "loadStems: ok false «Hay otra pestaña de i3dNut Separador abierta con una versión…» · ▶: tema null, modo «» · Cargar tema: tema null · Importar: tema null · fader movido sin tema · cerrarTema: false · botones de abrir/compartir/borrar en Mis temas: 0 · estado bloqueada, tema null; temas en la base al terminar: PRUEBA pistas v2.1, PRUEBA_tema_10s_estereo.wav",
+   "estado": "aprobado"
+  },
+  {
+   "id": "B2",
+   "grupo": "Prueba B — operaciones durante el bloqueo",
+   "funcion": "La pestaña anterior puede seguir guardando",
+   "tipo": "automatizada",
+   "prueba": "Durante el bloqueo, en la v2.1: abrir el tema de 4 pistas y bajar Batería 2 pasos",
+   "esperado": "el cambio queda guardado y llega a la base migrada",
+   "obtenido": "Batería en la base migrada: 0.74",
+   "estado": "aprobado"
+  },
+  {
+   "id": "A2",
+   "grupo": "Prueba A — pestaña v2.1 abierta",
+   "funcion": "La migración termina al cerrar la pestaña anterior",
+   "tipo": "automatizada",
+   "prueba": "Cerrar la pestaña v2.1",
+   "esperado": "pasa a \"lista\" sola, avisa, saca el aviso fijo; base versión 2 con los mismos temas, sin duplicados, con el audio movido completo (mismos bytes) y sin audio en la tabla de temas",
+   "obtenido": "lista true; aviso «Listo: Mis temas quedó actualizado. Ya podés abrir y guardar temas.»; aviso fijo «»; base v2 [audio,temas]; temas PRUEBA pistas v2.1, PRUEBA_tema_10s_estereo.wav; audio 4586620 bytes (antes 4586620 en la tabla de temas de la v2.1); audio que quedó en la tabla de temas 0; sin duplicados true; Mis temas «PRUEBA pistas v2.1Pistas separadas · 23/12, 08:30 p. m. · 2.7 MBCompartirBorrarPRUEBA_tema_10s_estereo.wav23/12, 08:29 p»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "A3",
+   "grupo": "Prueba A — pestaña v2.1 abierta",
+   "funcion": "Temas y audios anteriores disponibles",
+   "tipo": "automatizada",
+   "prueba": "Abrir en la v2.2.1 los dos temas migrados",
+   "esperado": "tema simple: Bajo 70 y memoria D; tema de pistas: Voz 72 y Batería 74 (el cambio hecho durante el bloqueo); las 4 pistas suenan alineadas",
+   "obtenido": "simple: Bajo 70, memoria D true; pistas: Voz 72, Batería 74; master (anulación) -97.8 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "A4",
+   "grupo": "Prueba A — pestaña v2.1 abierta",
+   "funcion": "Después del bloqueo se guarda normalmente",
+   "tipo": "automatizada",
+   "prueba": "Bajar Bajo un paso en el tema de pistas",
+   "esperado": "el cambio queda en la base versión 2",
+   "obtenido": "Bajo en la base 0.76",
+   "estado": "aprobado"
+  },
+  {
+   "id": "D1",
+   "grupo": "Prueba D — recuperación",
+   "funcion": "Datos íntegros al volver a abrir (después del bloqueo)",
+   "tipo": "automatizada",
+   "prueba": "Recargar la v2.2.1",
+   "esperado": "\"lista\" enseguida; mismos temas y audios",
+   "obtenido": "almacenamiento lista; temas 2; audio 4586620 bytes",
+   "estado": "aprobado"
+  },
+  {
+   "id": "A-E",
+   "grupo": "Prueba A — pestaña v2.1 abierta",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Pestaña v2.2.1 durante A, B y D1",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "C1",
+   "grupo": "Prueba C — error de migración",
+   "funcion": "Se informa y no se muestra una biblioteca vacía",
+   "tipo": "simulada",
+   "prueba": "El entorno de pruebas hace fallar la escritura en el store nuevo \"audio\" durante la migración de una base de la v2.1 con 2 temas",
+   "esperado": "almacenamiento \"error\"; aviso que dice que los temas siguen guardados; Mis temas muestra el aviso (no \"Todavía no guardaste temas\"); no se puede abrir ni guardar",
+   "obtenido": "almacenamiento error; aviso «Mis temasNo se pudo actualizar Mis temas (AbortError: Version change transaction was aborted in upgradeneeded event handler.). Tus temas siguen guardados en este navegador: recargá la página para reintentar.»; Mis temas «No se pudo actualizar Mis temas (AbortError: Version change transaction was aborted in upgradeneeded event handler.). Tus temas siguen guardados en este navegador: recargá la página para reintentar.»; loadStems ok false",
+   "estado": "aprobado"
+  },
+  {
+   "id": "C2",
+   "grupo": "Prueba C — error de migración",
+   "funcion": "La base queda como estaba",
+   "tipo": "simulada",
+   "prueba": "Leer la base después del error (con una conexión aparte)",
+   "esperado": "sigue en versión 1, con los mismos temas y todo el audio (la migración se deshizo entera)",
+   "obtenido": "versión 1; temas PRUEBA pistas v2.1, PRUEBA_tema_10s_estereo.wav; audio 4586620 bytes (antes 4586620)",
+   "estado": "aprobado"
+  },
+  {
+   "id": "D2",
+   "grupo": "Prueba D — recuperación",
+   "funcion": "Recuperación después del error",
+   "tipo": "automatizada",
+   "prueba": "Abrir la v2.2.1 sin la falla simulada",
+   "esperado": "migra completa: versión 2, 2 temas, todo el audio; el tema de pistas abre con su mezcla y suena alineado",
+   "obtenido": "almacenamiento lista; versión 2; temas 2; audio 4586620 bytes; Voz 72; master -97.8 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "C-E",
+   "grupo": "Prueba C — error de migración",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Pestaña v2.2.1 de D2",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E1",
+   "grupo": "Prueba E — migración normal",
+   "funcion": "Instalación nueva",
+   "tipo": "automatizada",
+   "prueba": "Navegador sin datos; abrir la v2.2.1 y cargar 4 pistas",
+   "esperado": "\"lista\"; base versión 2 con temas y audio; el tema queda guardado",
+   "obtenido": "almacenamiento lista; carga ok true; base v2 [audio,temas]; temas nueva; audio nueva",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E2",
+   "grupo": "Prueba E — migración normal",
+   "funcion": "Migración desde la v1",
+   "tipo": "automatizada",
+   "prueba": "Tema guardado con la v1 (Bajo 70, memoria D), pestaña cerrada; abrir la v2.2.1 y tocar ▶",
+   "esperado": "\"lista\"; base versión 2; el tema abre con su mezcla",
+   "obtenido": "almacenamiento lista; versión 2; audio 1; Bajo 70",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E3",
+   "grupo": "Prueba E — migración normal",
+   "funcion": "Migración desde la v2.1",
+   "tipo": "automatizada",
+   "prueba": "2 temas guardados con la v2.1, pestaña cerrada; abrir la v2.2.1",
+   "esperado": "\"lista\" sin pasar por \"bloqueada\"; mismos temas y todo el audio",
+   "obtenido": "almacenamiento lista; versión 2; temas 2; audio 4586620 de 4586620 bytes",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E4",
+   "grupo": "Prueba E — migración normal",
+   "funcion": "Temas guardados con la v2.2",
+   "tipo": "automatizada",
+   "prueba": "Tema de 4 pistas guardado con la v2.2 (Resto 74); abrir con la v2.2.1",
+   "esperado": "\"lista\"; abre con su mezcla",
+   "obtenido": "almacenamiento lista; Resto 74",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F1",
+   "grupo": "Extra — versión más nueva en otra pestaña",
+   "funcion": "La v2.2.1 cede la base y deja de guardar con aviso",
+   "tipo": "automatizada",
+   "prueba": "Con un tema abierto, otra pestaña del mismo dominio abre la base en versión 3",
+   "esperado": "la v2.2.1 cierra su conexión (la otra no queda bloqueada), pasa a \"cerrada\", avisa que hay que recargar y no escribe nada",
+   "obtenido": "otra pestaña abrió versión 3; almacenamiento cerrada; aviso fijo «Mis temasSe abrió una versión más nueva de i3dNut Separador en otra pestaña. Recargá esta pestaña para seguir guardando.»; al mover un fader: «Se abrió una versión más nueva de i3dNut Separador en otra pestaña. Recargá esta pestaña para seguir guardando.»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F-E",
+   "grupo": "Extra — versión más nueva en otra pestaña",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Pestaña v2.2.1 de F1",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  }
+ ]
+}
