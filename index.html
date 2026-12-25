@@ -1051,6 +1051,26 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 <div id="toast" class="toast"></div>
 <div id="overlay" class="overlay hidden"><span id="overlayText">Guardando…</span></div>
 
+<style>
+#labRuntimeError{position:fixed;z-index:99999;left:10px;right:10px;bottom:10px;background:#7f1d1d;color:#fff;border:2px solid #fecaca;border-radius:10px;padding:12px;font:14px/1.4 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 4px 20px #0008}
+#labRuntimeError[hidden]{display:none}
+</style>
+<div id="labRuntimeError" role="alert" aria-live="assertive" hidden></div>
+<script>
+/* Diagnóstico temporal exclusivo de LAB: captura errores JS incluso si el script principal no llega a arrancar. */
+(function(){
+  function report(label, detail){
+    var box=document.getElementById('labRuntimeError');
+    if(!box) return;
+    var msg=detail && (detail.message || detail.reason && (detail.reason.message || String(detail.reason))) || String(detail || 'Error desconocido');
+    box.hidden=false;
+    box.textContent='SALA LAB · ERROR DE EJECUCIÓN\\n'+label+'\\n'+msg;
+  }
+  window.addEventListener('error',function(e){report('JavaScript',e.error || e.message);});
+  window.addEventListener('unhandledrejection',function(e){report('Promesa no controlada',e.reason);});
+})();
+</script>
+
 <script>
 'use strict';
 /* =====================================================================
