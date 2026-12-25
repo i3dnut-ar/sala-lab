@@ -827,7 +827,14 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
   background: linear-gradient(135deg,#d9b85c,#8d6420); color: #17120a;
   font-size: .88rem; font-weight: 900;
 }
+#studioSheet { overscroll-behavior: contain; }
 #studioSheet iframe { color-scheme: light dark; }
+@media (max-width: 390px) {
+  .topbar { padding: 8px 10px; }
+  .top-actions { gap: 4px; }
+  .icon-btn { min-width: 40px; height: 44px; padding: 0 7px; font-size: .85rem; }
+  .studio-top-btn { padding: 0 8px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
@@ -2622,6 +2629,8 @@ $('#proClose').addEventListener('click', closePro);
 $('#proSheet').addEventListener('click', (e) => { if (e.target.id === 'proSheet') closePro(); });
 
 // Sala Studio: valida nuevamente el código Banda PRO antes de abrir el módulo.
+let studioReturnFocus = null;
+let studioPreviousOverflow = '';
 async function openSalaStudio() {
   const button = $('#btnStudioList');
   if (!navigator.onLine || !Cloud.configured() || !Plan.pro || !Plan.pro.codigo) {
@@ -2647,8 +2656,12 @@ async function openSalaStudio() {
     };
     Plan.save();
     applyPlanUI();
+    studioReturnFocus = button;
+    studioPreviousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     $('#studioFrame').src = 'studio/index.html';
     $('#studioSheet').classList.remove('hidden');
+    $('#studioClose').focus();
   } catch (error) {
     toast('No se pudo validar el acceso PRO. Revisá tu conexión e intentá nuevamente.', 4500);
   } finally {
@@ -2657,13 +2670,20 @@ async function openSalaStudio() {
   }
 }
 function closeSalaStudio() {
+  if ($('#studioSheet').classList.contains('hidden')) return;
   $('#studioSheet').classList.add('hidden');
   $('#studioFrame').src = 'about:blank';
+  document.body.style.overflow = studioPreviousOverflow;
+  if (studioReturnFocus && studioReturnFocus.isConnected) studioReturnFocus.focus();
+  studioReturnFocus = null;
 }
 $('#btnStudioList').addEventListener('click', openSalaStudio);
 $('#studioClose').addEventListener('click', closeSalaStudio);
 $('#studioSheet').addEventListener('click', e => {
   if (e.target.id === 'studioSheet') closeSalaStudio();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#studioSheet').classList.contains('hidden')) closeSalaStudio();
 });
 
 /* =====================================================================
@@ -3300,11 +3320,11 @@ document.addEventListener('keydown', function (e) {
 </script>
 
 <!-- Sala Studio integrado en la experiencia PRO (LAB) -->
-<div id="studioSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Sala Studio">
+<div id="studioSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="studioTitle" tabindex="-1">
   <div class="sheet-card" style="height:96dvh;max-height:96dvh;padding:12px;gap:8px">
-    <div class="sheet-head"><h2>Sala Studio</h2><button id="studioClose" class="sheet-close" type="button" aria-label="Volver a Sala">✕</button></div>
-    <iframe id="studioFrame" title="i3dNut Sala Studio" src="about:blank" style="display:block;width:100%;flex:1;min-height:0;border:0;border-radius:12px;background:#111" allow="autoplay"></iframe>
+    <div class="sheet-head"><h2 id="studioTitle">Sala Studio</h2><button id="studioClose" class="sheet-close" type="button" aria-label="Volver a Sala">✕</button></div>
+    <iframe id="studioFrame" title="i3dNut Sala Studio" src="about:blank" loading="eager" style="display:block;width:100%;flex:1;min-height:0;border:0;border-radius:12px;background:#111" allow="autoplay"></iframe>
   </div>
 </div>
-\n</body>
+</body>
 </html>
