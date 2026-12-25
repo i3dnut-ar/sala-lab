@@ -823,6 +823,12 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* Sala Studio: integración visual dentro de Banda PRO */
+#studioAccess { margin: 4px 0; }
+#studioAccess .wide-btn { min-height: 54px; }
+#studioSheet .sheet-card { width:100%; }
+#studioSheet iframe { color-scheme: light dark; }
 </style>
 </head>
 
@@ -1002,6 +1008,11 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     <div class="sheet-head"><h2 id="proTitle"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 6.6 7 .7-5.3 4.7 1.6 7L12 17.3 5.7 21l1.6-7L2 9.3l7-.7z"/></svg>Banda PRO</h2><button id="proClose" class="sheet-close" aria-label="Cerrar">✕</button></div>
     <div id="proReason" class="pro-reason hidden"></div>
     <div id="proStatus" class="pro-status hidden"></div>
+    <div id="studioAccess" class="card hidden" style="display:flex;flex-direction:column;gap:10px">
+      <div><b>i3dNut Sala Studio</b><div class="meta">Consola de mezcla de Voz, Batería, Bajo y Resto.</div></div>
+      <button id="btnOpenStudio" class="wide-btn act-btn" type="button">Abrir Sala Studio</button>
+      <div class="plan-note">Acceso para Banda PRO. La separación real de pistas todavía no está conectada.</div>
+    </div>
     <button id="btnAdmin" class="wide-btn adm-btn hidden">🛠 Panel de administrador</button>
     <ul class="pro-list">
       <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 13l3.5-4.5"/><path d="M3.5 6.5l1.6 1.4M20.5 6.5l-1.6 1.4M12 2v2.2"/></svg></span><span>Skins <b>Leyendas de Sala</b>: Crunch, Stack, Reverb y Heladera</span></li>
@@ -2693,6 +2704,7 @@ function openPro(reason) {
   $('#proReason').classList.toggle('hidden', !reason || pro);
   $('#proReason').textContent = reason || '';
   $('#proStatus').classList.toggle('hidden', !pro);
+  $('#studioAccess').classList.toggle('hidden', !pro);
   if (pro) $('#proStatus').innerHTML = `✅ Banda PRO activa: <b>${esc(Plan.pro.banda)}</b>` +
     (Plan.pro.vencimiento ? `<br><span class="meta">Vence el ${fmtFecha(new Date(Plan.pro.vencimiento + 'T12:00:00').getTime())}</span>` : '<br><span class="meta">Sin vencimiento</span>') +
     `<br><span class="meta">Tu código:</span> <span class="pro-code">${esc(Plan.pro.codigo)}</span>` +
@@ -2713,6 +2725,36 @@ function closePro() { $('#proSheet').classList.add('hidden'); }
 $('#btnPro').addEventListener('click', () => openPro());
 $('#proClose').addEventListener('click', closePro);
 $('#proSheet').addEventListener('click', (e) => { if (e.target.id === 'proSheet') closePro(); });
+
+// Sala Studio: el acceso vuelve a validar el código contra el backend antes de abrir el módulo.
+async function openSalaStudio() {
+  const button = $('#btnOpenStudio');
+  if (!navigator.onLine || !Cloud.configured() || !Plan.pro || !Plan.pro.codigo) {
+    toast('Conectate y validá tu código Banda PRO para abrir Sala Studio.', 4000); return;
+  }
+  button.disabled = true; button.textContent = 'Verificando Banda PRO…';
+  try {
+    const check = await Cloud.storageAction({ action: 'activate_code', code: Plan.pro.codigo, deviceId: DEVICE_ID });
+    if (!check || !check.ok) {
+      Plan.pro = null; Plan.save(); applyPlanUI();
+      toast('Tu acceso PRO no está activo. Volvé a validar tu código.', 4500); return;
+    }
+    Plan.pro = { codigo: check.codigo, banda: check.banda, vencimiento: check.vencimiento, disp: check.dispositivos, admin: !!check.admin };
+    Plan.save(); applyPlanUI();
+    $('#studioFrame').src = 'studio/index.html';
+    $('#studioSheet').classList.remove('hidden');
+  } catch (error) {
+    toast('No se pudo validar el acceso PRO. Revisá tu conexión e intentá nuevamente.', 4500);
+  } finally { button.disabled = false; button.textContent = 'Abrir Sala Studio'; }
+}
+function closeSalaStudio() {
+  $('#studioSheet').classList.add('hidden');
+  $('#studioFrame').src = 'about:blank';
+}
+$('#btnOpenStudio').addEventListener('click', openSalaStudio);
+$('#studioClose').addEventListener('click', closeSalaStudio);
+$('#studioSheet').addEventListener('click', e => { if (e.target.id === 'studioSheet') closeSalaStudio(); });
+
 /* =====================================================================
    💳 COBRO AUTOMÁTICO con Mercado Pago (Edge Function mp-webhook)
    1. La app crea un "intento" secreto y pide el link de pago a Supabase.
@@ -3345,5 +3387,13 @@ document.addEventListener('keydown', function (e) {
   if (el && el.matches && el.matches('input.name-input') && !el.closest('form')) { e.preventDefault(); el.blur(); }
 });
 </script>
+
+<!-- Sala Studio integrado en la experiencia PRO (LAB) -->
+<div id="studioSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Sala Studio">
+  <div class="sheet-card" style="height:96dvh;max-height:96dvh;padding:12px;gap:8px">
+    <div class="sheet-head"><h2>Sala Studio</h2><button id="studioClose" class="sheet-close" type="button" aria-label="Volver a Sala">✕</button></div>
+    <iframe id="studioFrame" title="i3dNut Sala Studio" src="about:blank" style="display:block;width:100%;flex:1;min-height:0;border:0;border-radius:12px;background:#111" allow="autoplay"></iframe>
+  </div>
+</div>
 </body>
 </html>
