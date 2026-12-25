@@ -1,5 +1,5 @@
 /* =========================================================
-   i3dNut SALA LAB — Service Worker i3dnut-sala-lab-v14
+   i3dNut SALA LAB — Service Worker i3dnut-sala-lab-v15
    - La app se guarda en el teléfono: abre sin señal (Modo Avión).
    - Supabase (subidas, links, audios en la nube, pagos con Mercado Pago): SIEMPRE por la red
      (NetworkOnly). Nunca se guarda en caché ni bloquea el modo offline.
@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-lab-v14';
+const CACHE = 'i3dnut-sala-lab-v15';
 const ASSETS = [
   './',
   './index.html',
