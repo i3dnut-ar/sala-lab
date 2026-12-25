@@ -191,10 +191,9 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       if(!/^cel-[A-Za-z0-9]{20}$/.test(device) || !/^[a-f0-9]{64}$/.test(deviceToken))
         return fail(400,"invalid_device_credentials",origin);
       const tokenHash=await sha256Hex(deviceToken);
-      const {data:authorized,error:authError}=await db.rpc("sala_register_push_device",{
-        p_device_id:device,p_token_hash:tokenHash
-      });
-      if(authError || authorized!==true) return fail(403,"push_device_unauthorized",origin);
+      const {data:registered,error:authError}=await db.from("sala_push_devices")
+        .select("device_id").eq("device_id",device).eq("token_hash",tokenHash).maybeSingle();
+      if(authError || !registered) return fail(403,"push_device_unauthorized",origin);
       const now=new Date();
       const horizon=new Date(now.getTime()+24*60*60*1000);
       const {data,error}=await db.from("ensayos")
