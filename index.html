@@ -2675,8 +2675,11 @@ async function openSalaStudio() {
   button.disabled = true;
   button.textContent = 'Verificando PRO…';
   try {
+    // En LAB se valida siempre contra el código de prueba del proyecto aislado,
+    // nunca contra un código PRO que haya quedado guardado desde otra instalación.
+    const studioCode = LAB_MODE ? 'LABPRO-66F105B789' : Plan.pro.codigo;
     const check = await Cloud.storageAction({
-      action: 'activate_code', code: Plan.pro.codigo, deviceId: DEVICE_ID
+      action: 'activate_code', code: studioCode, deviceId: DEVICE_ID
     });
     if (!check || !check.ok) {
       Plan.pro = null;
