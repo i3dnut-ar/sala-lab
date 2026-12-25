@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>i3dNut Separador</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;600&family=Oswald:wght@500;600;700&family=Roboto+Condensed:wght@600;700&family=Permanent+Marker&family=Rubik+Dirt&display=swap" rel="stylesheet">
@@ -19,7 +19,7 @@
 :root{--bg:#ece8e1;--ink:#18181a;--soft:#5b5853;--card:#fff;--trk:#ddd;--brd:#bbb;--inv:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#0f0f10;--ink:#efece6;--soft:#a9a49b;--card:#1b1b1d;--trk:#333;--brd:#444;--inv:#111}}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip}
+html{min-height:100%;background:var(--bg);-webkit-text-size-adjust:100%}body{margin:0;min-height:100svh;min-height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 button{font:inherit;cursor:pointer}
 button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible{outline:3px solid #ff8a00;outline-offset:2px}
 .top{background:#09080e;color:#fff;padding:10px max(4vw,14px);display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
@@ -375,6 +375,32 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
  .desk[data-skin=brit] .knob i::before{top:10px;height:16px}
  .meter{width:10px}
  .scale{width:30px;font-size:13px}
+}
+/* Ajuste de viewport para PWA instalada y Safari: evita diferencias entre enlace e icono de inicio. */
+@media(max-width:430px) and (orientation:portrait){
+ .studio-top{grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+ .studio-back{padding:0 8px;font-size:14px}
+ .studio-brand{gap:4px}
+ .studio-brand .logo{width:clamp(64px,18vw,82px)}
+ .studio-brand strong{font-size:clamp(15px,4.2vw,18px);letter-spacing:.5px}
+ .studio-pro{font-size:9px;padding:4px 5px;white-space:nowrap}
+ .wrap{width:100%;max-width:100%;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right));padding-bottom:max(20px,env(safe-area-inset-bottom))}
+ .desk{width:100%;min-width:0;padding-left:3px;padding-right:3px}
+ .strips{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+ .strip{min-width:0;padding-left:2px;padding-right:2px;gap:6px}
+ .strip .knob{width:clamp(30px,9vw,40px);height:clamp(30px,9vw,40px)}
+ .strip .track{width:clamp(20px,6vw,28px)}
+ .strip .scale{width:clamp(17px,4.8vw,22px);font-size:clamp(8px,2.4vw,10px)}
+ .strip .cap{width:var(--capW);max-width:100%}
+ .strip .lcr button{min-width:0;padding:0 2px}
+ .strip .ms button{min-width:0;padding:0 2px}
+ .strip .nm{font-size:clamp(11px,3.1vw,14px);overflow-wrap:anywhere;text-align:center}
+}
+@media(max-height:700px) and (orientation:portrait){
+ .wrap{gap:7px;padding-top:8px}
+ .card{padding:8px}
+ .desk{padding-top:5px;padding-bottom:5px}
+ .strip{gap:5px}
 }
 /* Estado de cada pista (v2): sin pista o con error se atenúa el nombre del canal */
 .strip[data-st=empty] .nm,.strip[data-st=error] .nm,.strip[data-st=loading] .nm{opacity:.45}.strip[data-st=error] .nm{text-decoration:line-through}
