@@ -1,0 +1,566 @@
+{
+ "navegador": "Chromium 158.0.8127.88 headless (Playwright 1.63, Linux)",
+ "fecha": "2026-12-23T23:32:57.305Z",
+ "resultados": [
+  {
+   "id": "1",
+   "grupo": "A. Límites de carga",
+   "funcion": "Límite de 100 MB",
+   "tipo": "automatizada",
+   "prueba": "Blob de 100 MB exactos",
+   "esperado": "se acepta y abre",
+   "obtenido": "ok true; Voz ok 594.431 s; decodificaciones 1; 1392 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "2",
+   "grupo": "A. Límites de carga",
+   "funcion": "Límite de 100 MB",
+   "tipo": "automatizada",
+   "prueba": "Blob de 100 MB + 1 byte",
+   "esperado": "se rechaza sin decodificar, dice qué pista, y el tema abierto no cambia",
+   "obtenido": "ok false; «Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; aviso «No se cargaron las pistas: Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; decodificaciones 0; tema sin cambios; 61 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "3",
+   "grupo": "A. Límites de carga",
+   "funcion": "Límite de 100 MB",
+   "tipo": "automatizada",
+   "prueba": "ArrayBuffer de 100 MB exactos",
+   "esperado": "se acepta y abre",
+   "obtenido": "ok true; Voz ok 594.431 s; decodificaciones 1; 874 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "4",
+   "grupo": "A. Límites de carga",
+   "funcion": "Límite de 100 MB",
+   "tipo": "automatizada",
+   "prueba": "ArrayBuffer de 100 MB + 1 byte",
+   "esperado": "se rechaza sin decodificar, dice qué pista, y el tema abierto no cambia",
+   "obtenido": "ok false; «Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; aviso «No se cargaron las pistas: Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; decodificaciones 0; tema sin cambios; 3 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "5",
+   "grupo": "A. Límites de carga",
+   "funcion": "Límite de 100 MB",
+   "tipo": "automatizada",
+   "prueba": "TypedArray (Uint8Array) de 100 MB exactos",
+   "esperado": "se acepta y abre",
+   "obtenido": "ok true; Voz ok 594.431 s; decodificaciones 1; 944 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "6",
+   "grupo": "A. Límites de carga",
+   "funcion": "Límite de 100 MB",
+   "tipo": "automatizada",
+   "prueba": "TypedArray (Uint8Array) de 100 MB + 1 byte",
+   "esperado": "se rechaza sin decodificar, dice qué pista, y el tema abierto no cambia",
+   "obtenido": "ok false; «Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; aviso «No se cargaron las pistas: Voz: pesa 100,0 MB: el máximo es 100 MB por pista»; decodificaciones 0; tema sin cambios; 5 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "7",
+   "grupo": "A. Límites de carga",
+   "funcion": "Límite de 100 MB",
+   "tipo": "automatizada",
+   "prueba": "URL con Content-Length válido (WAV de 100 MB exactos)",
+   "esperado": "se acepta y abre",
+   "obtenido": "ok true; Voz ok 594.431 s; decodificaciones 1; 1143 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "8",
+   "grupo": "A. Límites de carga",
+   "funcion": "Límite de 100 MB",
+   "tipo": "automatizada",
+   "prueba": "URL sin Content-Length (WAV válido)",
+   "esperado": "se acepta y abre",
+   "obtenido": "ok true; Voz ok 8 s; decodificaciones 1; 26 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "9",
+   "grupo": "A. Límites de carga",
+   "funcion": "Límite de 100 MB",
+   "tipo": "automatizada",
+   "prueba": "URL cuyo tamaño real supera el límite (gzip: anuncia ~100 KB comprimidos y trae 101 MB)",
+   "esperado": "se rechaza sin decodificar, dice qué pista, y el tema abierto no cambia",
+   "obtenido": "ok false; «Voz: pesa más de 100 MB: el máximo es 100 MB por pista»; aviso «No se cargaron las pistas: Voz: pesa más de 100 MB: el máximo es 100 MB por pista»; decodificaciones 0; tema sin cambios; 457 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "10",
+   "grupo": "A. Límites de carga",
+   "funcion": "Límite de 100 MB",
+   "tipo": "automatizada",
+   "prueba": "Descarga que supera el límite durante el streaming (300 MB sin Content-Length)",
+   "esperado": "se rechaza sin decodificar, dice qué pista, y el tema abierto no cambia",
+   "obtenido": "ok false; «Voz: pesa más de 100 MB: el máximo es 100 MB por pista»; aviso «No se cargaron las pistas: Voz: pesa más de 100 MB: el máximo es 100 MB por pista»; decodificaciones 0; tema sin cambios; 280 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "10b",
+   "grupo": "A. Límites de carga",
+   "funcion": "Lectura detenida al pasar el límite",
+   "tipo": "automatizada",
+   "prueba": "Bytes que el servidor llegó a mandar en el caso 10",
+   "esperado": "se corta poco después de 100 MB, sin bajar los 300 MB",
+   "obtenido": "/sin-largo/314572800 enviados=112984064 segundos=0.28 corte_del_navegador=sí",
+   "estado": "aprobado"
+  },
+  {
+   "id": "9b",
+   "grupo": "A. Límites de carga",
+   "funcion": "No confiar solo en Content-Length",
+   "tipo": "automatizada",
+   "prueba": "Caso 9: lo que anunció el servidor contra lo que se contó",
+   "esperado": "el servidor anunció ~100 KB y el rechazo fue por el tamaño real",
+   "obtenido": "/gzip/105906176 enviados=102969 segundos=0.36 corte_del_navegador=no",
+   "estado": "aprobado"
+  },
+  {
+   "id": "9c",
+   "grupo": "A. Límites de carga",
+   "funcion": "Respuesta comprimida menor al límite",
+   "tipo": "automatizada",
+   "prueba": "URL gzip de 1 MB descomprimido (ceros, no es audio), en la v2.1 y en la v2.2",
+   "esperado": "v2.2 valida el tamaño real y llega a decodificar (rechaza por formato); la v2.1 la rechazaba como incompleta",
+   "obtenido": "v2.1: «Voz: descarga incompleta (1,0 MB de 0,0 MB)» · v2.2: «Voz: formato no reconocido (probá con MP3 o WAV)»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "A-E",
+   "grupo": "A. Límites de carga",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Consola y excepciones durante el grupo",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "11",
+   "grupo": "B. Timeout y cancelación",
+   "funcion": "Servidor que no responde",
+   "tipo": "automatizada",
+   "prueba": "Batería apunta a un servidor que acepta y nunca contesta; timeoutMs 1500",
+   "esperado": "falla a los ~1,5 s con \"no respondió\", dice la pista, conexión cerrada, tema intacto",
+   "obtenido": "«Batería: el servidor no respondió en 1,5 s (tiempo máximo)»; 1505 ms; servidor: /no-responde?a enviados=0 segundos=1.51 corte_del_navegador=sí; tema intacto",
+   "estado": "aprobado"
+  },
+  {
+   "id": "11b",
+   "grupo": "B. Timeout y cancelación",
+   "funcion": "Valor predeterminado de 60 s",
+   "tipo": "automatizada",
+   "prueba": "El mismo servidor sin indicar timeoutMs",
+   "esperado": "falla a los ~60 s; limites().tiempoMaximoMs = 60000",
+   "obtenido": "«Batería: el servidor no respondió en 60 s (tiempo máximo)»; 60.0 s; limites {\"bytesPorPista\":104857600,\"tiempoMaximoMs\":60000,\"toleranciaDuracionS\":0.1}",
+   "estado": "aprobado"
+  },
+  {
+   "id": "12",
+   "grupo": "B. Timeout y cancelación",
+   "funcion": "Servidor que demora la descarga",
+   "tipo": "automatizada",
+   "prueba": "Voz llega a 300 KB/s (unos 2,4 s); timeoutMs 10000",
+   "esperado": "abre normalmente",
+   "obtenido": "ok true; 2435 ms; servidor: /lento-archivo/PRUEBA_stem_voz_ruidoA.wav/300000 enviados=705644 segundos=2.42 corte_del_navegador=no",
+   "estado": "aprobado"
+  },
+  {
+   "id": "13",
+   "grupo": "B. Timeout y cancelación",
+   "funcion": "Cancelación manual",
+   "tipo": "automatizada",
+   "prueba": "Carga con Resto colgado; a los 0,5 s, i3dSeparador.cancelarCarga()",
+   "esperado": "termina enseguida con \"carga cancelada\", aviso, conexión cerrada, tema intacto",
+   "obtenido": "cargando antes true (descargas 1); cancelarCarga true; «carga cancelada»; aviso «Carga cancelada: el tema abierto sigue igual»; 507 ms; servidor: /no-responde?c enviados=0 segundos=0.50 corte_del_navegador=sí; tema intacto",
+   "estado": "aprobado"
+  },
+  {
+   "id": "14",
+   "grupo": "B. Timeout y cancelación",
+   "funcion": "Timeout durante la descarga",
+   "tipo": "automatizada",
+   "prueba": "Bajo baja 3 MB a 100 KB/s (30 s); timeoutMs 2000",
+   "esperado": "falla a los ~2 s con \"no terminó\", la conexión se corta del lado del navegador, tema intacto",
+   "obtenido": "«Bajo: la descarga no terminó en 2 s (tiempo máximo)»; 2004 ms; servidor: /lento/3000000/100000 enviados=200000 segundos=2.01 corte_del_navegador=sí; tema intacto",
+   "estado": "aprobado"
+  },
+  {
+   "id": "15",
+   "grupo": "B. Timeout y cancelación",
+   "funcion": "Carga nueva con otra pendiente",
+   "tipo": "automatizada",
+   "prueba": "Carga \"vieja\" con Voz lenta (~7 s); a los 0,4 s, carga \"nueva\"",
+   "esperado": "la nueva abre; la vieja termina con \"reemplazada\" y sin aviso de error",
+   "obtenido": "nueva ok true; vieja ok false «reemplazada por una carga más nueva»; 1988 ms",
+   "estado": "aprobado"
+  },
+  {
+   "id": "16",
+   "grupo": "B. Timeout y cancelación",
+   "funcion": "La carga vieja no pisa a la nueva",
+   "tipo": "automatizada",
+   "prueba": "1,5 s después de que terminó todo",
+   "esperado": "queda abierta la nueva (Resto 7,95 s); la descarga vieja se cortó",
+   "obtenido": "tema nueva; Resto 7.95 s; servidor: /lento-archivo/PRUEBA_stem_voz_ruidoA.wav/100000 enviados=40000 segundos=0.40 corte_del_navegador=sí",
+   "estado": "aprobado"
+  },
+  {
+   "id": "16b",
+   "grupo": "B. Timeout y cancelación",
+   "funcion": "Abrir un tema a mano con una carga pendiente",
+   "tipo": "automatizada",
+   "prueba": "Carga lenta pendiente; abrir la demo desde Mis temas",
+   "esperado": "queda la demo; la carga pendiente se cancela como \"reemplazada\"",
+   "obtenido": "tema demo; pendiente «reemplazada por otro tema»; servidor: /lento-archivo/PRUEBA_stem_voz_ruidoA.wav/100001 enviados=60000 segundos=0.60 corte_del_navegador=sí",
+   "estado": "aprobado"
+  },
+  {
+   "id": "17",
+   "grupo": "B. Timeout y cancelación",
+   "funcion": "Sin procesos activos después de cancelar",
+   "tipo": "automatizada",
+   "prueba": "Estado de la app y registro del servidor después de 11 a 16b",
+   "esperado": "cargando false, 0 descargas activas, y cada conexión cancelada figura cerrada por el navegador",
+   "obtenido": "cargando false; descargas activas 0; conexiones sin cerrar: ninguna",
+   "estado": "aprobado"
+  },
+  {
+   "id": "B-E",
+   "grupo": "B. Timeout y cancelación",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Consola y excepciones durante el grupo",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "18",
+   "grupo": "C. Memoria",
+   "funcion": "Cargar y reemplazar varios temas seguidos",
+   "tipo": "automatizada",
+   "prueba": "5 temas seguidos de 30 MB (WAV) por loadStems con ArrayBuffer; memoria de ArrayBuffers + heap JS después de forzar GC (Chromium, CDP)",
+   "esperado": "no crece de tema en tema y queda cerca de base + audio decodificado (~60 MB), sin el archivo comprimido",
+   "obtenido": "v2.2: base 2.3 MB → 62.4, 62.4, 62.5, 62.5, 62.5 MB · v2.1 (comparación): base 2.3 MB → 92.4, 92.4, 92.4, 92.4, 92.4 MB",
+   "estado": "aprobado"
+  },
+  {
+   "id": "19",
+   "grupo": "C. Memoria",
+   "funcion": "Detener y descargar un tema",
+   "tipo": "automatizada",
+   "prueba": "i3dSeparador.cerrarTema() con el último tema abierto",
+   "esperado": "sin tema, modo vacío y memoria de vuelta a la base",
+   "obtenido": "tema null; modo «»; memoria 2.5 MB (base 2.3)",
+   "estado": "aprobado"
+  },
+  {
+   "id": "20",
+   "grupo": "C. Memoria",
+   "funcion": "Liberación de recursos",
+   "tipo": "automatizada",
+   "prueba": "15 ciclos Play/Stop; después borrar el tema abierto desde Mis temas",
+   "esperado": "Play/Stop no acumula memoria y nada suena al parar; al borrar se cierra el tema, se libera el audio y desaparece de las dos tablas de la base",
+   "obtenido": "después de 15 ciclos 62 MB (picos tras Stop -90/-90/-90/-90); tras borrar 2 MB (base 2.3); tema null; en la base: no está",
+   "estado": "aprobado"
+  },
+  {
+   "id": "C-E1",
+   "grupo": "C. Memoria",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Consola y excepciones durante el grupo",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "21",
+   "grupo": "C. Memoria",
+   "funcion": "Error de decodificación",
+   "tipo": "automatizada",
+   "prueba": "Voz es un archivo que no es audio",
+   "esperado": "no abre, dice qué pista, y el tema y su mezcla siguen iguales (pantalla y base)",
+   "obtenido": "«Voz: formato no reconocido (probá con MP3 o WAV)»; aviso «No se pudo abrir: Voz: formato no reconocido (probá con MP3 o WAV)»; tema y mezcla intactos",
+   "estado": "aprobado"
+  },
+  {
+   "id": "22",
+   "grupo": "C. Memoria",
+   "funcion": "Error de memoria",
+   "tipo": "simulada",
+   "prueba": "El entorno de pruebas hace que la próxima decodificación falle con RangeError(\"Array buffer allocation failed\")",
+   "esperado": "mensaje claro de memoria insuficiente; el tema anterior se conserva y sigue sonando sincronizado",
+   "obtenido": "«Voz: no hay memoria suficiente en este dispositivo para esta pista»; aviso «No se pudo abrir: Voz: no hay memoria suficiente en este dispositivo para esta pista»; tema y mezcla intactos; al reproducir el anterior: canales ≥ -16.5 dBFS, master -24.2 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "23",
+   "grupo": "C. Memoria",
+   "funcion": "Conservar tema y mezcla si falla la carga",
+   "tipo": "automatizada",
+   "prueba": "Revisión después de 21 y 22: faders, memoria C y registro en la base",
+   "esperado": "iguales a antes de las cargas fallidas",
+   "obtenido": "iguales",
+   "estado": "aprobado"
+  },
+  {
+   "id": "C-E2",
+   "grupo": "C. Memoria",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Consola y excepciones durante el grupo",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "24",
+   "grupo": "D. Sincronización",
+   "funcion": "Cuatro pistas de igual duración",
+   "tipo": "automatizada",
+   "prueba": "Pistas de anulación de 8 s (voz=A, batería=−A, bajo=B, resto=−B)",
+   "esperado": "coherente; las 4 arrancan en el mismo instante y posición; master ≤ −80 dBFS",
+   "obtenido": "coherente true; muestras 352800/352800/352800/352800; arranque igual (4 fuentes); master -97.8",
+   "estado": "aprobado"
+  },
+  {
+   "id": "25",
+   "grupo": "D. Sincronización",
+   "funcion": "Diferencias menores a 0,1 s",
+   "tipo": "automatizada",
+   "prueba": "Resto 50 ms más corto",
+   "esperado": "coherente, sin aviso, sin recorte",
+   "obtenido": "coherente true; diferencia 0.05 s; aviso «»; muestras Resto 350595",
+   "estado": "aprobado"
+  },
+  {
+   "id": "26",
+   "grupo": "D. Sincronización",
+   "funcion": "Diferencias mayores a 0,1 s",
+   "tipo": "automatizada",
+   "prueba": "Resto de 4 s, las demás de 8 s",
+   "esperado": "abre con advertencia; no recorta ni desplaza (Resto conserva sus muestras)",
+   "obtenido": "aviso «Las pistas no duran lo mismo: Resto dura 4,00 s y la más larga 8,00 s. No se recortó ni se movió nada; todas arrancan juntas, y la diferencia puede estar al principio o al final.»; muestras Resto 176400; duración 8 s",
+   "estado": "aprobado"
+  },
+  {
+   "id": "27",
+   "grupo": "D. Sincronización",
+   "funcion": "Opción mismaDuracion",
+   "tipo": "automatizada",
+   "prueba": "Las mismas pistas con mismaDuracion:true",
+   "esperado": "se rechaza con el motivo; el tema abierto no cambia",
+   "obtenido": "ok false; «Las pistas no duran lo mismo: Resto dura 4,00 s y la más larga 8,00 s. No se recortó ni se movió nada; todas arrancan juntas, y la diferencia puede estar al principio o al final.»; tema igual",
+   "estado": "aprobado"
+  },
+  {
+   "id": "28",
+   "grupo": "D. Sincronización",
+   "funcion": "Opción parcial",
+   "tipo": "automatizada",
+   "prueba": "Batería con URL inexistente y parcial:true",
+   "esperado": "abre con Batería en error y marcada; aviso",
+   "obtenido": "ok true; Voz ok, Batería error, Bajo ok, Resto ok; canal error; aviso «No se pudo cargar Batería (descarga falló (404)): ese canal queda en silencio.»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "29",
+   "grupo": "D. Sincronización",
+   "funcion": "Play, Pause, Stop y Seek",
+   "tipo": "automatizada",
+   "prueba": "Play, pausa, reanudar, 2 búsquedas, Stop y Play",
+   "esperado": "en cada arranque, las 4 fuentes con el mismo instante y posición; master ≤ −80; la pausa no avanza; Stop vuelve a 0",
+   "obtenido": "play: iguales desde 0 s, master -97.8 · reanudar: iguales desde 0.681429 s, master -97.8 · buscar 30 %: iguales desde 2.4 s, master -97.8 · buscar 80 %: iguales desde 6.4 s, master -97.8 · play tras stop: iguales desde 0 s, master -97.8 · pausa 0.681→0.681; stop 0",
+   "estado": "aprobado"
+  },
+  {
+   "id": "30",
+   "grupo": "D. Sincronización",
+   "funcion": "Fallo de una pista durante la reproducción",
+   "tipo": "simulada",
+   "prueba": "El entorno de pruebas corta la fuente de Voz mientras suena",
+   "esperado": "se pausan todas, Voz queda en error y se avisa qué pista falló",
+   "obtenido": "cortada true; reproduciendo false; Voz error; aviso «Voz: dejó de sonar antes de terminar (en 0:00). Se pausó todo para no desincronizar. Tocá ▶ para seguir sin esa pista.»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "31",
+   "grupo": "D. Sincronización",
+   "funcion": "Reanudar sin la pista fallida",
+   "tipo": "automatizada",
+   "prueba": "▶ después de 30",
+   "esperado": "arrancan Batería, Bajo y Resto desde la posición común de la pausa",
+   "obtenido": "fuentes Batería, Bajo, Resto desde 0.510181 s (pausa en 0.51 s)",
+   "estado": "aprobado"
+  },
+  {
+   "id": "32",
+   "grupo": "D. Sincronización",
+   "funcion": "Interrupción del audio",
+   "tipo": "simulada",
+   "prueba": "El entorno de pruebas suspende el AudioContext mientras suena; después ▶",
+   "esperado": "pausa todo con aviso; ▶ retoma desde la misma posición",
+   "obtenido": "tras suspender: reproduciendo false, aviso «Se interrumpió el audio del dispositivo: quedó en pausa en 0:01. Tocá ▶ para seguir.»; tras ▶: reproduciendo true, arranque desde 1.240952 s (pausa en 1.241 s)",
+   "estado": "aprobado"
+  },
+  {
+   "id": "33",
+   "grupo": "D. Sincronización",
+   "funcion": "Las pistas restantes siguen alineadas",
+   "tipo": "automatizada",
+   "prueba": "Con Batería en Mute, Bajo y Resto tienen que anularse después de 31 y de 32",
+   "esperado": "master ≤ −80 dBFS en los dos casos",
+   "obtenido": "después de 31: -103.8 dBFS; después de 32: -103.8 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "D-E",
+   "grupo": "D. Sincronización",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Consola y excepciones durante el grupo",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "34",
+   "grupo": "E. Regresión",
+   "funcion": "Controles de volumen",
+   "tipo": "automatizada",
+   "prueba": "Fader de Voz de 0 dB a −10 dB (10 pasos de teclado); pico promedio del canal",
+   "esperado": "baja ~10 dB",
+   "obtenido": "-13.5 → -23.5 dBFS (10.0 dB); aria 58",
+   "estado": "aprobado"
+  },
+  {
+   "id": "35",
+   "grupo": "E. Regresión",
+   "funcion": "Paneo",
+   "tipo": "automatizada",
+   "prueba": "Voz paneada toda a la izquierda y Bajo bajado a −∞; agujas del VU L y R",
+   "esperado": "la aguja L se mueve y la R queda en reposo",
+   "obtenido": "L 5.4°, R -48.0°",
+   "estado": "aprobado"
+  },
+  {
+   "id": "36",
+   "grupo": "E. Regresión",
+   "funcion": "Ecualizadores",
+   "tipo": "automatizada",
+   "prueba": "Agudos de Voz a +12 dB y después a −12 dB (pico promedio del canal)",
+   "esperado": "con +12 el pico sube más de 4 dB; con −12 baja (en ruido, el pico baja poco aunque se corten los agudos)",
+   "obtenido": "plano -13.6 → +12: -1.1 → −12: -14.4 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "37",
+   "grupo": "E. Regresión",
+   "funcion": "Mute",
+   "tipo": "automatizada",
+   "prueba": "M en Voz",
+   "esperado": "Voz en silencio, Bajo sigue",
+   "obtenido": "picos -99.7/-90/-13.5/-90",
+   "estado": "aprobado"
+  },
+  {
+   "id": "38",
+   "grupo": "E. Regresión",
+   "funcion": "Solo",
+   "tipo": "automatizada",
+   "prueba": "S en Bajo",
+   "esperado": "solo suena Bajo",
+   "obtenido": "picos -95.5/-90/-13.5/-90",
+   "estado": "aprobado"
+  },
+  {
+   "id": "39",
+   "grupo": "E. Regresión",
+   "funcion": "Memorias A-D",
+   "tipo": "automatizada",
+   "prueba": "Guardar 4 posiciones distintas de Voz en A, B, C y D; bajar a −∞ y recuperar cada una",
+   "esperado": "cada memoria devuelve su valor",
+   "obtenido": "guardado {\"A\":76,\"B\":72,\"C\":68,\"D\":64}; recuperado {\"A\":76,\"B\":72,\"C\":68,\"D\":64}",
+   "estado": "aprobado"
+  },
+  {
+   "id": "40",
+   "grupo": "E. Regresión",
+   "funcion": "Guardado de mezcla",
+   "tipo": "automatizada",
+   "prueba": "Recuperar B, mover el paneo de Bajo y esperar 0,8 s; leer la base",
+   "esperado": "la base tiene la mezcla y las 4 memorias, sin audio en la tabla de temas",
+   "obtenido": "Voz 0.72, memorias ABCD, audio en la tabla de temas: false",
+   "estado": "aprobado"
+  },
+  {
+   "id": "41",
+   "grupo": "E. Regresión",
+   "funcion": "Recuperación de mezcla",
+   "tipo": "automatizada",
+   "prueba": "Recargar y tocar ▶ (abre el último tema)",
+   "esperado": "mismos faders, paneo de Bajo a la derecha y 4 memorias",
+   "obtenido": "faders 72/78/78/78/78 (antes 72/78/78/78/78); paneo Bajo 100; memorias true",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E-E1",
+   "grupo": "E. Regresión",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Consola y excepciones durante el grupo",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "42",
+   "grupo": "E. Regresión",
+   "funcion": "Temas guardados en versiones anteriores",
+   "tipo": "automatizada",
+   "prueba": "Un tema guardado con la v1 (Bajo 70, memoria D) y otro de 4 pistas guardado con la v2.1 (Voz 72), abiertos con la v2.2 en el mismo navegador",
+   "esperado": "la base pasa a versión 2 con la tabla de audio; los dos abren con su mezcla; las 4 pistas siguen alineadas",
+   "obtenido": "base 1 [temas] → 2 [audio,temas], audio para 2 temas, audio en la tabla de temas: false; tema v1: Bajo 70, memoria D true; tema v2.1: Voz 72, master -97.8 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E-E2",
+   "grupo": "E. Regresión",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Consola y excepciones durante el grupo",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "43",
+   "grupo": "E. Regresión",
+   "funcion": "Compatibilidad de loadStems()",
+   "tipo": "automatizada",
+   "prueba": "Objeto con ArrayBuffer, Blob, Uint8Array y URL; arreglo con null y undefined; forma del resultado",
+   "esperado": "todas las formas de v2.1 siguen andando; resultado {ok, mensaje, pistas, sincronia}",
+   "obtenido": "{\"r1\":{\"ok\":true,\"e\":\"ok/ok/ok/ok\"},\"r2\":{\"ok\":true,\"e\":\"ok/empty/ok/empty\"},\"claves\":\"ok,mensaje,pistas,sincronia\"}; master con 4 pistas por URL -97.8 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E-E3",
+   "grupo": "E. Regresión",
+   "funcion": "Errores de página",
+   "tipo": "automatizada",
+   "prueba": "Consola y excepciones durante el grupo",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  }
+ ]
+}

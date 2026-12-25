@@ -1,0 +1,37 @@
+--- anterior/index.v2.2.1.html	2026-12-23 20:27:10.848067249 -0300
++++ index.html	2026-12-23 20:27:21.695800132 -0300
+@@ -823,17 +823,20 @@
+  if(prev==='bloqueada'&&st==='lista')toast('Listo: Mis temas quedó actualizado. Ya podés abrir y guardar temas.')}
+ const idbOpen=()=>new Promise(ok=>{
+  if(typeof indexedDB==='undefined'||!indexedDB){dbSet('sin-indexeddb');return ok(false)}
+- let r,upg=false,oldV=0;
++ /* v2.2.2: wasBlocked recuerda si esta solicitud llegó a estar bloqueada; resuelto evita que un evento tardío o
++    duplicado vuelva a decidir. Si hubo bloqueo, un error posterior nunca habilita MEMDB: es "error" y los datos quedan como estaban. */
++ let r,upg=false,oldV=0,wasBlocked=false,resuelto=false;
+  try{r=indexedDB.open('i3d-separador',2)}catch(_){dbSet('sin-indexeddb');return ok(false)}
+- const vigente=()=>DBST==='abriendo'||DBST==='bloqueada'; /* una respuesta tardía no cambia una decisión ya tomada */
++ const vigente=()=>!resuelto&&(DBST==='abriendo'||DBST==='bloqueada'); /* una respuesta tardía no cambia una decisión ya tomada */
+  r.onupgradeneeded=e=>{upg=true;oldV=e.oldVersion;const d=r.result;if(e.oldVersion<1)d.createObjectStore('temas',{keyPath:'id'});if(e.oldVersion<2){d.createObjectStore('audio',{keyPath:'id'});if(e.oldVersion>=1)idbMigrar(r.transaction)}};
+- r.onblocked=()=>{if(vigente())dbSet('bloqueada')};  /* no se resuelve: se sigue esperando la misma solicitud */
++ r.onblocked=()=>{if(!vigente())return;wasBlocked=true;if(DBST!=='bloqueada')dbSet('bloqueada')};  /* no se resuelve: se sigue esperando la misma solicitud */
+  r.onsuccess=()=>{const d=r.result;if(!vigente()){try{d.close()}catch(_){}return ok(false)}
+-  idb=d;d.onversionchange=()=>{try{d.close()}catch(_){}if(idb===d){idb=null;dbSet('cerrada')}};
++  resuelto=true;idb=d;d.onversionchange=()=>{try{d.close()}catch(_){}if(idb===d){idb=null;dbSet('cerrada')}};
+   dbSet('lista');ok(true)};
+  r.onerror=e=>{const er=r.error,nm=(er&&er.name)||'Error';try{e.preventDefault()}catch(_){}
+   if(!vigente())return ok(false);
+-  if((upg&&oldV>=1)||nm==='VersionError'||nm==='AbortError')dbSet('error',nm+(er&&er.message?': '+er.message:''));
++  resuelto=true;
++  if(wasBlocked||(upg&&oldV>=1)||nm==='VersionError'||nm==='AbortError')dbSet('error',nm+(er&&er.message?': '+er.message:''));
+   else dbSet('sin-indexeddb');
+   ok(false)};
+ });
+@@ -1193,7 +1196,7 @@
+ function closeTema(){if(playing)pause();halt();playing=false;$('play').textContent='▶';$('play').setAttribute('aria-label','Reproducir');
+  clearTimeout(saveT);saveFor=null;CUR=null;TRK=newTrk();mode='';dur=0;off=0;SYNC=null;ARR=null;barS=-1;
+  SONG='Sin tema cargado';$('song').textContent=SONG;$('time').textContent='0:00 / 0:00';$('barf').style.width='0%';memRefresh();apply();kick()}
+-const api={version:'2.2.1-prototipo',loadStems,
++const api={version:'2.2.2-prototipo',loadStems,
+  /* Cancela la carga en curso (descargas y decodificación pendiente). Devuelve true si había una. */
+  cancelarCarga:()=>{if(!LOADING)return false;cancelLoads('carga cancelada');OPEN++;return true},
+  cerrarTema:async()=>{if(!CUR&&!hasAudio())return false;cancelLoads('reemplazada por otro tema');OPEN++;await flushSave();closeTema();return true},

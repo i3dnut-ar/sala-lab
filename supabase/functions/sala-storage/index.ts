@@ -2,6 +2,7 @@
 // Desplegar únicamente en un proyecto Supabase de prueba después de revisar secrets.
 import { withSupabase } from "npm:@supabase/server@1";
 import { parseBlob } from "npm:music-metadata@13.6.4";
+import webpush from "npm:web-push@3.6.7";
 
 const BUCKET = "ensayos-privado";
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -52,7 +53,7 @@ async function activationAllowed(db: any, req: Request, device: string) {
  * duraciones omitidas y límites superados en el flujo normal.
  */
 function validateSessionMetadata(metadata: any, files: any[], plan: string) {
-  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 5 * 60;
+  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 7 * 60;
   const maxSessionSeconds = plan === "pro" ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE;
   const declaredDuration = Number(metadata?.duracion);
   const temas = metadata?.temas;
@@ -98,7 +99,7 @@ function validateSessionMetadata(metadata: any, files: any[], plan: string) {
  * ni ofrece una prueba criptográfica contra archivos deliberadamente reescritos.
  */
 async function validateUploadedAudioDurations(db: any, files: any[], metadata: any, plan: string) {
-  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 5 * 60;
+  const maxTopicSeconds = plan === "pro" ? 9 * 60 : 7 * 60;
   const maxSessionSeconds = plan === "pro" ? SESSION_LIMIT_PRO : SESSION_LIMIT_FREE;
   const declaredDuration = Number(metadata?.duracion);
   const topics = new Map<string, any>(
@@ -184,6 +185,76 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       return reply(200, data, origin);
     }
 
+    if(body.action==="expiry_status") {
+      const device=typeof body.device_id==="string" ? body.device_id : "";
+      const deviceToken=typeof body.device_token==="string" ? body.device_token : "";
+      if(!/^cel-[A-Za-z0-9]{20}$/.test(device) || !/^[a-f0-9]{64}$/.test(deviceToken))
+        return fail(400,"invalid_device_credentials",origin);
+      const tokenHash=await sha256Hex(deviceToken);
+      const {data:registered,error:authError}=await db.from("sala_push_devices")
+        .select("device_id").eq("device_id",device).eq("token_hash",tokenHash).maybeSingle();
+      if(authError || !registered) return fail(403,"push_device_unauthorized",origin);
+      const now=new Date();
+      const horizon=new Date(now.getTime()+24*60*60*1000);
+      const {data,error}=await db.from("ensayos")
+        .select("id,nombre,expira")
+        .eq("owner_device_id",device)
+        .gt("expira",now.toISOString())
+        .lte("expira",horizon.toISOString())
+        .order("expira",{ascending:true})
+        .limit(20);
+      if(error) return fail(500,"expiry_status_lookup_failed",origin);
+      return reply(200,{items:(data||[]).map((e:any)=>({
+        id:e.id,nombre:String(e.nombre||"Tu ensayo").slice(0,80),expira:e.expira
+      }))},origin);
+    }
+
+    if(body.action==="push_config") {
+      const publicKey=Deno.env.get("VAPID_PUBLIC_KEY") || "";
+      if(!publicKey) return fail(503,"push_not_configured",origin);
+      return reply(200,{publicKey},origin);
+    }
+
+    if(body.action==="push_subscribe") {
+      const device=typeof body.device_id==="string" ? body.device_id : "";
+      const deviceToken=typeof body.device_token==="string" ? body.device_token : "";
+      const sub=body.subscription as any;
+      if(!/^cel-[A-Za-z0-9]{20}$/.test(device) || deviceToken.length!==64 ||
+         !sub || typeof sub.endpoint!=="string" || !sub.endpoint.startsWith("https://") ||
+         !sub.keys || typeof sub.keys.p256dh!=="string" || typeof sub.keys.auth!=="string")
+        return fail(400,"invalid_push_subscription",origin);
+      const tokenHash=await sha256Hex(deviceToken);
+      const {data:authorized,error:authError}=await db.rpc("sala_register_push_device",{
+        p_device_id:device,p_token_hash:tokenHash
+      });
+      if(authError || authorized!==true) return fail(403,"push_device_unauthorized",origin);
+      const {error}=await db.from("sala_push_subscriptions").upsert({
+        device_id:device, endpoint:sub.endpoint,
+        p256dh:sub.keys.p256dh, auth:sub.keys.auth,
+        expiration_time:sub.expirationTime ? new Date(sub.expirationTime).toISOString() : null,
+        updated_at:new Date().toISOString(), disabled_at:null
+      },{onConflict:"device_id"});
+      if(error) return fail(500,"push_subscription_save_failed",origin);
+      return reply(200,{ok:true},origin);
+    }
+
+    if(body.action==="push_unsubscribe") {
+      const device=typeof body.device_id==="string" ? body.device_id : "";
+      const deviceToken=typeof body.device_token==="string" ? body.device_token : "";
+      if(!/^cel-[A-Za-z0-9]{20}$/.test(device) || deviceToken.length!==64)
+        return fail(400,"invalid_device_id",origin);
+      const tokenHash=await sha256Hex(deviceToken);
+      const {data:authorized,error:authError}=await db.rpc("sala_register_push_device",{
+        p_device_id:device,p_token_hash:tokenHash
+      });
+      if(authError || authorized!==true) return fail(403,"push_device_unauthorized",origin);
+      const {error}=await db.from("sala_push_subscriptions")
+        .update({disabled_at:new Date().toISOString(),updated_at:new Date().toISOString()})
+        .eq("device_id",device);
+      if(error) return fail(500,"push_subscription_disable_failed",origin);
+      return reply(200,{ok:true},origin);
+    }
+
     if(body.action==="cleanup") {
       const suppliedToken=req.headers.get("x-sala-cleanup-token") || "";
       if(!suppliedToken || suppliedToken.length<32) return fail(401,"cleanup_unauthorized",origin);
@@ -197,6 +268,67 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       // la gracia desde el momento en que se detecta.
       const {error:proExpiryError}=await db.rpc("sala_refresh_pro_expiry");
       if(proExpiryError) return fail(503,"cleanup_pro_expiry_failed",origin);
+
+      const {error:cancelError}=await db.rpc("sala_cancel_stale_expiry_notifications");
+      if(cancelError) return fail(500,"expiry_notice_cancel_failed",origin);
+      const now=new Date();
+      const horizon=new Date(now.getTime()+24*60*60*1000);
+      const {data:soon,error:soonError}=await db.from("ensayos")
+        .select("id,expira,owner_device_id").not("expira","is",null)
+        .not("owner_device_id","is",null).gt("expira",now.toISOString())
+        .lte("expira",horizon.toISOString()).limit(200);
+      if(soonError) return fail(500,"expiry_notice_lookup_failed",origin);
+      for(const e of (soon||[]) as any[]) {
+        const {error}=await db.rpc("sala_queue_expiry_notification",{
+          p_ensayo_id:e.id,p_device_id:e.owner_device_id,p_expiry_at:e.expira
+        });
+        if(error) return fail(500,"expiry_notice_queue_failed",origin);
+      }
+      let pushSent=0, pushFailed=0;
+      const vapidPublic=Deno.env.get("VAPID_PUBLIC_KEY") || "";
+      const vapidPrivate=Deno.env.get("VAPID_PRIVATE_KEY") || "";
+      const vapidSubject=Deno.env.get("VAPID_SUBJECT") || "";
+      if(vapidPublic && vapidPrivate && vapidSubject) {
+        const {data:pending,error}=await db.rpc("sala_claim_expiry_notifications",{p_limit:50});
+        if(error) return fail(500,"expiry_notice_claim_failed",origin);
+        for(const notice of (pending||[]) as any[]) {
+          const {data:subscription}=await db.from("sala_push_subscriptions")
+            .select("endpoint,p256dh,auth").eq("device_id",notice.device_id)
+            .is("disabled_at",null).maybeSingle();
+          const {data:ensayo}=await db.from("ensayos")
+            .select("id,nombre,expira,owner_device_id").eq("id",notice.ensayo_id).maybeSingle();
+          if(!subscription || !ensayo || ensayo.owner_device_id!==notice.device_id ||
+             !ensayo.expira || new Date(ensayo.expira).getTime()<=Date.now()) {
+            await db.rpc("sala_finish_expiry_notification",{
+              p_ensayo_id:notice.ensayo_id,p_success:false,p_error:"subscription_or_owner_invalid"
+            });
+            continue;
+          }
+          try {
+            await webpush.sendNotification({endpoint:subscription.endpoint,
+              keys:{p256dh:subscription.p256dh,auth:subscription.auth}},JSON.stringify({
+              title:"i3dNut SALA: ensayo por vencer",
+              body:`“${String(ensayo.nombre||"Tu ensayo").slice(0,80)}” vence en menos de 24 horas.`,
+              tag:`sala-expiry-${notice.ensayo_id}`,url:"./"
+            }),{vapidDetails:{subject:vapidSubject,publicKey:vapidPublic,privateKey:vapidPrivate}});
+            const {error:finishError}=await db.rpc("sala_finish_expiry_notification",{
+              p_ensayo_id:notice.ensayo_id,p_success:true,p_error:null
+            });
+            if(finishError) throw new Error("push_state_update_failed");
+            pushSent++;
+          } catch(err) {
+            const statusCode=Number((err as any)?.statusCode||0);
+            if(statusCode===404||statusCode===410) await db.from("sala_push_subscriptions")
+              .update({disabled_at:new Date().toISOString(),updated_at:new Date().toISOString()})
+              .eq("device_id",notice.device_id);
+            await db.rpc("sala_finish_expiry_notification",{
+              p_ensayo_id:notice.ensayo_id,p_success:false,
+              p_error:statusCode?`push_http_${statusCode}`:"push_delivery_failed"
+            });
+            pushFailed++;
+          }
+        }
+      }
 
       let deletedEnsayos=0;
       let removed=0;
@@ -240,7 +372,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         }
         if(expired.length<100) break;
       }
-      return reply(200,{ok:true,deletedEnsayos,removedObjects:removed},origin);
+      return reply(200,{ok:true,deletedEnsayos,removedObjects:removed,pushSent,pushFailed},origin);
     }
 
     if(body.action==="prepare") {
@@ -253,9 +385,11 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       // El plan se determina en el servidor; no se confía en el navegador.
       const code=typeof body.codigo_pro==="string" ? body.codigo_pro.trim().toUpperCase() : "";
       const device=typeof body.device_id==="string" ? body.device_id : "";
+      const deviceToken=typeof body.device_token==="string" ? body.device_token : "";
+      if(!/^cel-[A-Za-z0-9]{20}$/.test(device) || !/^[a-f0-9]{64}$/.test(deviceToken))
+        return fail(400,"invalid_device_credentials",origin);
       let plan="free";
       if(code) {
-        if(!/^cel-[A-Za-z0-9]{20}$/.test(device)) return fail(403,"plan_not_valid",origin);
         plan="pro";
       }
       // Rechazar metadatos y archivos inválidos antes de registrar el dispositivo
@@ -271,6 +405,15 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       }
       if(total>MAX_TOTAL_BYTES) return fail(413,"payload_too_large",origin);
 
+      // Vincular la credencial privada al dispositivo al crear un ensayo,
+      // antes de habilitar la administración de su suscripción Push.
+      const deviceTokenHash=await sha256Hex(deviceToken);
+      const {data:deviceAuthorized,error:deviceAuthError}=await db.rpc("sala_register_push_device",{
+        p_device_id:device,p_token_hash:deviceTokenHash
+      });
+      if(deviceAuthError || deviceAuthorized!==true)
+        return fail(403,"device_credential_mismatch",origin);
+
       // Activar sólo después de validar toda la solicitud no privilegiada.
       if(code) {
         if (!(await activationAllowed(db, req, device))) return fail(429, "activation_rate_limited", origin);
@@ -281,7 +424,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       const expected=(files as any[]).map(f=>({path:f.path,contentType:f.contentType,size:f.size}));
       const {data:session,error:sessionError}=await db.from("sala_upload_sessions").insert({
         ensayo_id:id,expected_files:expected,
-        metadata:{...(metadata as any),codigo_pro:plan==="pro"?code:null},plan_snapshot:plan
+        metadata:{...(metadata as any),codigo_pro:plan==="pro"?code:null,device_id:device},plan_snapshot:plan
       }).select("id").single();
       if(sessionError||!session) return fail(500,"session_create_failed",origin);
 
@@ -325,6 +468,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
           id:session.ensayo_id,nombre:String(m.nombre).slice(0,120),fecha:m.fecha,
           duracion:Number(m.duracion)||0,temas,
           codigo_pro:session.plan_snapshot==="pro"?m.codigo_pro:null,
+          owner_device_id:typeof m.device_id==="string" && /^cel-[A-Za-z0-9]{20}$/.test(m.device_id)?m.device_id:null,
           // La vigencia se aplica en servidor: Gratis 48 horas; PRO sin vencimiento.
           expira:session.plan_snapshot==="pro"
             ? null

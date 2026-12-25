@@ -1,0 +1,172 @@
+{
+ "corridas": [
+  [
+   {
+    "vista": "iphone-vertical",
+    "anterior_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "anterior_vs_anterior": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "actual_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    }
+   },
+   {
+    "vista": "iphone-horizontal",
+    "anterior_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 2087,
+     "diferencia_maxima_0a255": 14
+    },
+    "anterior_vs_anterior": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 2087,
+     "diferencia_maxima_0a255": 14
+    },
+    "actual_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 2087,
+     "diferencia_maxima_0a255": 14
+    }
+   },
+   {
+    "vista": "pc",
+    "anterior_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "anterior_vs_anterior": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 6327,
+     "diferencia_maxima_0a255": 24
+    },
+    "actual_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    }
+   }
+  ],
+  [
+   {
+    "vista": "iphone-vertical",
+    "anterior_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "anterior_vs_anterior": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "actual_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    }
+   },
+   {
+    "vista": "iphone-horizontal",
+    "anterior_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "anterior_vs_anterior": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "actual_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    }
+   },
+   {
+    "vista": "pc",
+    "anterior_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "anterior_vs_anterior": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "actual_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    }
+   }
+  ],
+  [
+   {
+    "vista": "iphone-vertical",
+    "anterior_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "anterior_vs_anterior": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "actual_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    }
+   },
+   {
+    "vista": "iphone-horizontal",
+    "anterior_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 2087,
+     "diferencia_maxima_0a255": 14
+    },
+    "anterior_vs_anterior": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "actual_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 2087,
+     "diferencia_maxima_0a255": 14
+    }
+   },
+   {
+    "vista": "pc",
+    "anterior_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 0,
+     "diferencia_maxima_0a255": 0
+    },
+    "anterior_vs_anterior": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 6327,
+     "diferencia_maxima_0a255": 24
+    },
+    "actual_vs_actual": {
+     "igual_tamaño": true,
+     "pixeles_distintos": 6327,
+     "diferencia_maxima_0a255": 24
+    }
+   }
+  ]
+ ]
+}

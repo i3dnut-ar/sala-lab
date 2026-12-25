@@ -1,0 +1,279 @@
+{
+ "navegador": "Chromium 158.0.8127.88 headless (Playwright 1.63, Linux)",
+ "pagina": "index.html",
+ "fecha": "2026-12-23T23:34:37.564Z",
+ "resultados": [
+  {
+   "id": "1",
+   "funcion": "Cargar un tema",
+   "prueba": "Elegir PRUEBA_tema_10s_estereo.wav con «Cargar tema»",
+   "esperado": "modo file, 4 canales ok, duración 10 s",
+   "obtenido": "modo file, estados ok/ok/ok/ok, 10 s",
+   "estado": "aprobado"
+  },
+  {
+   "id": "2",
+   "funcion": "Reproducir, pausar y reanudar",
+   "prueba": "Play 1 s, pausa 0,6 s, play 0,5 s",
+   "esperado": "avanza ~1 s, queda quieto en pausa, sigue desde ahí",
+   "obtenido": "play 0.957 s; pausa 0.998→0.998; reanuda 1.459",
+   "estado": "aprobado"
+  },
+  {
+   "id": "4",
+   "funcion": "Buscar una posición",
+   "prueba": "Clic en el 50 % de la barra; teclado Inicio y →",
+   "esperado": "~5 s; 0 s; +5 s; role slider",
+   "obtenido": "clic 5.266 s; Inicio 0.113 s; → 5.222 s; slider 10",
+   "estado": "aprobado"
+  },
+  {
+   "id": "3",
+   "funcion": "Detener y volver al inicio",
+   "prueba": "Stop mientras suena",
+   "esperado": "para y vuelve a 0:00",
+   "obtenido": "reproduciendo false, posición 0, LCD 0:00 / 0:10",
+   "estado": "aprobado"
+  },
+  {
+   "id": "3b",
+   "funcion": "Fin del tema",
+   "prueba": "Reproducir desde 9,5 s",
+   "esperado": "se detiene solo al llegar a 10 s y vuelve a 0",
+   "obtenido": "reproduciendo false, posición 0",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E1",
+   "funcion": "Errores de página",
+   "prueba": "Consola y excepciones durante 1–4",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "5",
+   "funcion": "Cambiar de tema enseguida después de un fader",
+   "prueba": "Bajar Voz 5 pasos y abrir la demo antes de 500 ms; recargar",
+   "esperado": "el tema guarda Voz = 0,68; la demo sigue en 0,78",
+   "obtenido": "tema Voz 0.68; demo Voz 0.78",
+   "estado": "aprobado"
+  },
+  {
+   "id": "13",
+   "funcion": "No se mezclan datos entre sesiones",
+   "prueba": "Tema A con Voz 0,68 y memoria B; abrir demo",
+   "esperado": "demo con Voz 0,78 y sin memoria B; A conserva lo suyo",
+   "obtenido": "A Voz 0.68, memorias A [B]; demo Voz 0.78, memoria B en demo: false, memorias demo []",
+   "estado": "aprobado"
+  },
+  {
+   "id": "6",
+   "funcion": "Recargar y recuperar una sesión",
+   "prueba": "Cambiar faders, esperar 0,7 s, recargar y tocar ▶",
+   "esperado": "abre el último tema con Batería 74 y Bajo 84",
+   "obtenido": "LCD «PRUEBA_tema_10s_estereo.wav · tocá ▶»; Batería 74, Bajo 84",
+   "estado": "aprobado"
+  },
+  {
+   "id": "7",
+   "funcion": "Guardar y recuperar memorias",
+   "prueba": "Guardar A con Bajo 84, bajar a 64, tocar A; recargar",
+   "esperado": "vuelve a 84 y A sigue guardada",
+   "obtenido": "antes 64, tras recuperar 84, A guardada tras recargar: true",
+   "estado": "aprobado"
+  },
+  {
+   "id": "7b",
+   "funcion": "Sobrescribir memoria",
+   "prueba": "Mantener A 0,8 s con Bajo 82, mover y tocar A",
+   "esperado": "vuelve a 82",
+   "obtenido": "Bajo 82",
+   "estado": "aprobado"
+  },
+  {
+   "id": "6b",
+   "funcion": "Recargar antes de los 500 ms",
+   "prueba": "Bajar Resto 2 pasos y recargar enseguida",
+   "esperado": "el cambio queda guardado (Resto 0,74)",
+   "obtenido": "Resto guardado 0.74",
+   "estado": "aprobado"
+  },
+  {
+   "id": "9",
+   "funcion": "Rechazar .i3dnut corruptos",
+   "prueba": "10 archivos inválidos: JSON cortado a la mitad; base64 malformado; volumen fuera de rango (v = 5); NaN como texto; 3 canales en vez de 4; versión 9; otra app; audio que no es audio; memoria dañada; archivo de 151 MB",
+   "esperado": "todos rechazados con aviso; tema abierto y base sin cambios",
+   "obtenido": "JSON cortado a la mitad: «No se importó: el archivo está incompleto o dañado» · base64 malformado: «No se importó: el audio está dañado» · volumen fuera de rango (v = 5): «No se importó: valores fuera de rango en Voz» · NaN como texto: «No se importó: master fuera de rango» · 3 canales en vez de 4: «No se importó: la mezcla no tiene 4 canales» · versión 9: «No se importó: versión de formato no soportada» · otra app: «No se importó: no es una sesión de i3dNut» · audio que no es audio: «No se pudo abrir: formato no reconocido (probá con MP3 o WAV)» · memoria dañada: «No se importó: memoria A dañada» · archivo de 151 MB: «No se importó: el archivo supera 150 MB» · temas en base 1→1",
+   "estado": "aprobado"
+  },
+  {
+   "id": "8",
+   "funcion": "Importar un .i3dnut válido",
+   "prueba": "Importar sesión v1 con Voz 0,5 y Batería en Mute",
+   "esperado": "se abre como tema nuevo con esa mezcla",
+   "obtenido": "aviso «Sesión importada», tema nuevo true, Voz 50, Mute Batería true, temas 1→2",
+   "estado": "aprobado"
+  },
+  {
+   "id": "8b",
+   "funcion": "Importar un .i3dnut v2 (pistas)",
+   "prueba": "Sesión v2 con Voz, Bajo y Resto (4 s) y Batería en null",
+   "esperado": "modo stems; Batería sin pista; Resto 4 s; mezcla de la sesión (Voz 50)",
+   "obtenido": "aviso «Sesión importada», modo stems, ok 8 / empty 0 / ok 8 / ok 4, Voz 50",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E2",
+   "funcion": "Errores de página",
+   "prueba": "Consola y excepciones durante 8–9",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "10c",
+   "funcion": "Pegar código de mezcla",
+   "prueba": "Código con Voz 0,3 y memorias C y D; luego un código con 0 canales",
+   "esperado": "aplica 0,3; mi C se conserva (Voz 50); D llega del código (Voz 20); el inválido se rechaza",
+   "obtenido": "aviso «Mezcla aplicada a PRUEBA v2 · tus memorias se conservaron», Voz 30; C→50; D→20; inválido «Código inválido»",
+   "estado": "aprobado"
+  },
+  {
+   "id": "10",
+   "funcion": "LEDs y VU",
+   "prueba": "Demo 2,5 s",
+   "esperado": "LEDs encendidos en los 5 canales; agujas L y R por encima de −48°",
+   "obtenido": "LEDs 11/15/12/11/16; agujas -0.7/-0.7°",
+   "estado": "aprobado"
+  },
+  {
+   "id": "B1",
+   "funcion": "Retención de pico sin findLastIndex",
+   "prueba": "findLastIndex borrado del navegador; pausa tras 2,5 s de demo y mirar a 0,35 s",
+   "esperado": "queda encendido el LED de pico por encima del nivel que cae",
+   "obtenido": "canales con LED de pico separado: 5/5",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E-rAF",
+   "funcion": "Bucle de medición bajo demanda",
+   "prueba": "Pausa y esperar 9,5 s; volver a ▶",
+   "esperado": "sigue activo mientras caen los LEDs, después se apaga; vuelve con ▶",
+   "obtenido": "tras pausa true; a 9,8 s false (LEDs encendidos 0); tras ▶ true, posición 0.911→1.27",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E3",
+   "funcion": "Errores de página",
+   "prueba": "Consola y excepciones durante 10",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "11",
+   "funcion": "Mute, Solo y Tocá vos",
+   "prueba": "Demo sonando: M en Voz; S en Bajo; Tocá vos Batería; Todo",
+   "esperado": "Voz muda; solo suena Bajo; Batería muda; vuelven todas",
+   "obtenido": "M Voz -90/-7.5/-13.6/-15.9; S Bajo -90/-90/-11.6/-90; TV Bat -16.1/-90/-15.4/-15.1; Todo -23.5/-8.1/-18.1/-15.5 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "12",
+   "funcion": "Cuatro buffers independientes sincronizados",
+   "prueba": "loadStems con 4 WAV: voz=A, batería=−A, bajo=B, resto=−B. Si no están alineadas a la muestra, el master no da silencio. Play, pausa/reanudar, búsqueda al 60 %, luego Mute en Batería",
+   "esperado": "canales con señal (> −20 dBFS); master ≤ −80 dBFS en todo momento; con Mute en Batería el master suena",
+   "obtenido": "estados ok/ok/ok/ok; canal mínimo -13.5 dBFS; master máx: play -97.8, tras reanudar -97.8, tras buscar -97.8; con Mute -13.5 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E-12",
+   "funcion": "Errores de página",
+   "prueba": "Consola y excepciones durante 12",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "G1",
+   "funcion": "Respaldo de paneo sin StereoPannerNode",
+   "prueba": "loadStems con 4 WAV: voz=A, batería=−A, bajo=B, resto=−B. Si no están alineadas a la muestra, el master no da silencio. Play, pausa/reanudar, búsqueda al 60 %, luego Mute en Batería",
+   "esperado": "canales con señal (> −20 dBFS); master ≤ −80 dBFS en todo momento; con Mute en Batería el master suena",
+   "obtenido": "estados ok/ok/ok/ok; canal mínimo -13.5 dBFS; master máx: play -97.8, tras reanudar -97.8, tras buscar -97.8; con Mute -13.5 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E-G1",
+   "funcion": "Errores de página",
+   "prueba": "Consola y excepciones durante G1",
+   "esperado": "ninguno",
+   "obtenido": "ninguno",
+   "estado": "aprobado"
+  },
+  {
+   "id": "12b",
+   "funcion": "Pistas de distinta duración y pista faltante",
+   "prueba": "Voz 8 s, Batería sin pista (null), Bajo 8 s, Resto 4 s; reproducir desde 5 s",
+   "esperado": "duración total 8 s; Batería «empty» y en silencio; Resto ya terminó (silencio); Voz y Bajo suenan",
+   "obtenido": "estados ok 8s / empty 0s / ok 8s / ok 4s; canal marcado ok/empty/ok/ok; total 8 s; picos -13.5/-90/-13.5/-90 dBFS",
+   "estado": "aprobado"
+  },
+  {
+   "id": "12c",
+   "funcion": "Error por pista (modo parcial)",
+   "prueba": "Con parcial:true: Voz válida, Batería con URL inexistente (404), Bajo que no es audio, Resto null",
+   "esperado": "abre igual con Voz; cada error queda en su canal",
+   "obtenido": "Voz: ok · Batería: error (descarga falló (404)) · Bajo: error (formato no reconocido (probá con MP3 o WAV)) · Resto: empty",
+   "estado": "aprobado"
+  },
+  {
+   "id": "12d",
+   "funcion": "Ninguna pista válida",
+   "prueba": "Solo un archivo que no es audio",
+   "esperado": "no abre y el tema anterior sigue abierto",
+   "obtenido": "ok false; tema igual",
+   "estado": "aprobado"
+  },
+  {
+   "id": "12e",
+   "funcion": "Tema de pistas guardado",
+   "prueba": "Recargar después de 12b y 12c",
+   "esperado": "los temas de pistas quedan en Mis temas con kind stems",
+   "obtenido": "PRUEBA duraciones:stems, PRUEBA errores:stems",
+   "estado": "aprobado"
+  },
+  {
+   "id": "12f",
+   "funcion": "Reabrir tema de pistas desde Mis temas",
+   "prueba": "Abrir «PRUEBA duraciones» tras recargar",
+   "esperado": "mismas pistas y estados",
+   "obtenido": "ok 8 / empty 0 / ok 8 / ok 4",
+   "estado": "aprobado"
+  },
+  {
+   "id": "E-12b",
+   "funcion": "Errores de página",
+   "prueba": "Consola y excepciones durante 12b–12f",
+   "esperado": "solo el 404 esperado",
+   "obtenido": "Failed to load resource: the server responded with a status of 404 (File not found)",
+   "estado": "aprobado"
+  },
+  {
+   "id": "F1",
+   "funcion": "Accesibilidad de faders y paneo",
+   "prueba": "Leer atributos ARIA; teclado Inicio en paneo y fader; tecla 0",
+   "esperado": "min/max/now/text presentes; paneo «100 % izquierda»; fader «-∞ dB»; 0 vuelve a 0 dB",
+   "obtenido": "0 | 100 | 78 | 0.0 dB | Centro | false; paneo Inicio «100 % izquierda»; fader Inicio «-∞ dB»; tecla 0 → 78",
+   "estado": "aprobado"
+  },
+  {
+   "id": "G2",
+   "funcion": "Código de mezcla sin escape()/unescape()",
+   "prueba": "Mismo objeto con ñ, comillas y emoji codificado a la vieja y a la nueva",
+   "esperado": "texto idéntico",
+   "obtenido": "true",
+   "estado": "aprobado"
+  }
+ ]
+}

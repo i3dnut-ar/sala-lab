@@ -1,0 +1,16 @@
+{
+ "archivo": "index.html",
+ "patrones": [
+  "_prueba",
+  "cortarPista",
+  "suspenderAudio",
+  "__srcs",
+  "__ac",
+  "__memFail",
+  "__wav",
+  "__dec",
+  "__cortar"
+ ],
+ "apariciones": {},
+ "limpio": true
+}

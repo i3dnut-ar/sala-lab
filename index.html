@@ -823,6 +823,17 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* Sala Studio: acceso directo desde la barra superior para cuentas PRO */
+.studio-top-btn {
+  min-width: auto; padding: 0 12px; white-space: nowrap;
+  background: linear-gradient(135deg,#d9b85c,#8d6420); color: #17120a;
+  font-size: .88rem; font-weight: 900;
+}
+#studioSheet .sheet-card { width:100%; }
+#studioAccess .wide-btn { min-height: 54px; }
+#studioSheet .sheet-card { width:100%; }
+#studioSheet iframe { color-scheme: light dark; }
 </style>
 </head>
 
@@ -832,6 +843,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
   <h1 class="brand"><img src="logo-sala.png" alt="i3dNut SALA" width="107" height="32"></h1>
   <div class="top-actions">
     <button id="btnPro" class="icon-btn pro-btn" aria-label="Banda PRO">⭐ PRO</button>
+    <button id="btnStudioList" class="icon-btn studio-top-btn hidden" type="button" aria-label="Abrir Sala Studio">🎚 Studio</button>
     <button id="btnList" class="icon-btn" aria-label="Mis ensayos">📁</button>
     <button id="btnSkin" class="icon-btn" aria-label="Cambiar skin">🎨</button>
   </div>
@@ -876,9 +888,12 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 
   <!-- ========== ESTADO 3a: LISTA DE ENSAYOS ========== -->
   <section id="viewList" class="view hidden">
+    <div id="expiryAlert" class="plan-note hidden" role="status" aria-live="polite" style="margin:0 0 14px;padding:12px;border:1px solid var(--warn);border-radius:12px"></div>
     <div class="list-head">
       <h2>Mis ensayos</h2>
-      <button id="btnNew" class="primary-btn">＋ Nuevo</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+        <button id="btnNew" class="primary-btn">＋ Nuevo</button>
+      </div>
     </div>
     <div id="sessionList" class="view"></div>
     <div id="storageInfo" class="storage"></div>
@@ -903,6 +918,10 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
           <button id="btnWaLink" class="wa">🟢 Enviar por WhatsApp</button>
         </div>
         <div id="cloudExpira" class="plan-note"></div>
+        <div class="push-optin">
+          <button id="btnPushEnable" class="link-btn" type="button">🔔 Activar aviso de vencimiento en este dispositivo</button>
+          <div id="pushStatus" class="plan-note" role="status" aria-live="polite"></div>
+        </div>
         <button id="btnReupload" class="link-btn">Volver a subir (crea un link nuevo)</button>
       </div>
     </div>
@@ -1909,6 +1928,7 @@ async function openList() {
   }
   box.querySelectorAll('.session-item').forEach(b => b.addEventListener('click', () => openDetail(b.dataset.id)));
   show('list');
+  refreshExpiryAlerts();
   if (navigator.storage && navigator.storage.estimate) {
     const { usage = 0, quota = 0 } = await navigator.storage.estimate();
     $('#storageInfo').textContent = `Espacio usado: ${fmtMB(usage)}${quota ? ' de ' + fmtMB(quota) + ' disponibles' : ''}`;
@@ -2294,7 +2314,8 @@ async function uploadSession() {
     btn.textContent = '🔐 Autorizando subida…';
     const prepared = await Cloud.storageAction({
       action:'prepare', ensayoId:id, files,
-      device_id:DEVICE_ID, codigo_pro:pro ? proCode : null,
+      device_id:DEVICE_ID, device_token:PUSH_DEVICE_TOKEN,
+      codigo_pro:pro ? proCode : null,
       metadata:{nombre:s.name.slice(0,120),fecha:new Date(s.createdAt).toISOString(),
         duracion:Math.round(s.durationSec||0),temas,codigo_pro:pro?proCode:null}
     });
@@ -2330,11 +2351,95 @@ async function uploadSession() {
   }
 }
 
+
+function pushBase64UrlToBytes(value) {
+  const padding = '='.repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+
+async function refreshExpiryAlerts() {
+  const box=$('#expiryAlert');
+  if(!box) return;
+  box.classList.add('hidden');
+  if(!navigator.onLine || !Cloud.configured()) return;
+  try {
+    const result=await Cloud.storageAction({
+      action:'expiry_status',device_id:DEVICE_ID,device_token:PUSH_DEVICE_TOKEN
+    });
+    const items=Array.isArray(result.items) ? result.items : [];
+    if(!items.length) return;
+    box.innerHTML='<b>Ensayos próximos a vencer</b><ul style="margin:8px 0 0;padding-left:20px">'+
+      items.map(item=>{
+        const date=new Date(item.expira);
+        const label=Number.isNaN(date.getTime()) ? 'próximamente' : date.toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'});
+        return '<li><b>'+esc(item.nombre)+'</b> — vence '+esc(label)+'</li>';
+      }).join('')+'</ul><small>Este aviso es sólo para el dispositivo que creó los ensayos.</small>';
+    box.classList.remove('hidden');
+  } catch(error) {
+    console.warn('No se pudo consultar el estado de vencimiento',error);
+  }
+}
+
+async function enableExpiryPush() {
+  const button = $('#btnPushEnable');
+  const status = $('#pushStatus');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    status.textContent = 'Este navegador no admite notificaciones Push. Podés seguir usando SALA normalmente.';
+    return;
+  }
+  if (!navigator.onLine || !Cloud.configured()) {
+    status.textContent = 'Necesitás conexión para activar los avisos.';
+    return;
+  }
+  if (window.matchMedia('(display-mode: browser)').matches && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    status.textContent = 'En iPhone, primero agregá SALA a la pantalla de inicio y abrila desde el ícono.';
+    return;
+  }
+  button.disabled = true;
+  status.textContent = 'Preparando avisos…';
+  try {
+    const config = await Cloud.storageAction({action:'push_config'});
+    if (!config.publicKey) throw new Error('push_not_configured');
+    const permission = Notification.permission === 'granted'
+      ? 'granted'
+      : await Notification.requestPermission();
+    if (permission !== 'granted') throw new Error('notification_permission_denied');
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: pushBase64UrlToBytes(config.publicKey)
+      });
+    }
+    await Cloud.storageAction({
+      action:'push_subscribe',
+      device_id:DEVICE_ID,
+      device_token:PUSH_DEVICE_TOKEN,
+      subscription:subscription.toJSON()
+    });
+    status.textContent = 'Avisos activados en este dispositivo.';
+    button.textContent = '🔔 Avisos activados';
+  } catch (error) {
+    console.warn('No se pudieron activar avisos Push', error);
+    status.textContent = error.message === 'push_not_configured'
+      ? 'Los avisos todavía no están habilitados en el servidor.'
+      : error.message === 'notification_permission_denied'
+        ? 'No se concedió permiso para notificaciones.'
+        : 'No se pudieron activar los avisos. Probá nuevamente más tarde.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function waMessage() {
   const s = Detail.session;
   return `Acá están los temas del ensayo de hoy en i3dNut SALA:\n🎸 ${s.name}\n${s.cloud.link}\n📍 Tocá "Marcar Nota" para dejar comentarios en cada tema.`;
 }
 $('#btnUpload').addEventListener('click', uploadSession);
+$('#btnPushEnable').addEventListener('click', enableExpiryPush);
 $('#btnCopy').addEventListener('click', async () => {
   const link = $('#cloudUrl').value;
   try { await navigator.clipboard.writeText(link); }
@@ -2496,6 +2601,19 @@ const DEVICE_ID = (() => {
   }
   return d;
 })();
+/* Credencial privada de este navegador para administrar su suscripción Push.
+   No se comparte en links ni se incluye en metadatos del ensayo. */
+const PUSH_DEVICE_TOKEN = (() => {
+  const key = 'i3dnut-push-device-token';
+  let token = '';
+  try { token = localStorage.getItem(key) || ''; } catch (e) {}
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    token = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+      b => b.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(key, token); } catch (e) {}
+  }
+  return token;
+})();
 const MSG_LIMITE = 'Este código Banda PRO ya alcanzó el límite máximo de 2 celulares.';
 const VENTAS = {
   mp: typeof MP_LINK !== 'undefined' ? MP_LINK : '',
@@ -2579,6 +2697,7 @@ function applyPlanUI() {
   const pro = Plan.isPro();
   $('#btnPro').classList.toggle('on', pro);
   $('#btnPro').textContent = pro ? '⭐ PRO ✓' : '⭐ PRO';
+  $('#btnStudioList').classList.toggle('hidden', !pro);
   if (!pro && document.documentElement.dataset.skin !== 'fuego') applySkin('fuego');   // Gratis = Fuego
   if (Detail.session) renderCloud();
   Avatar.render();
@@ -2592,7 +2711,8 @@ function openPro(reason) {
   if (pro) $('#proStatus').innerHTML = `✅ Banda PRO activa: <b>${esc(Plan.pro.banda)}</b>` +
     (Plan.pro.vencimiento ? `<br><span class="meta">Vence el ${fmtFecha(new Date(Plan.pro.vencimiento + 'T12:00:00').getTime())}</span>` : '<br><span class="meta">Sin vencimiento</span>') +
     `<br><span class="meta">Tu código:</span> <span class="pro-code">${esc(Plan.pro.codigo)}</span>` +
-    `<br><span class="meta">${Plan.pro.admin ? '🛠 Código de administrador · celulares ilimitados' : Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>`;
+    `<br><span class="meta">${Plan.pro.admin ? '🛠 Código de administrador · celulares ilimitados' : Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>
+`;
   $('#btnAdmin').classList.toggle('hidden', !(pro && Plan.pro.admin));
   Pago.renderPend();
   if (LAB_MODE) { $('#proBuy').classList.add('hidden'); $('#btnAdmin').classList.add('hidden'); }
@@ -2609,6 +2729,36 @@ function closePro() { $('#proSheet').classList.add('hidden'); }
 $('#btnPro').addEventListener('click', () => openPro());
 $('#proClose').addEventListener('click', closePro);
 $('#proSheet').addEventListener('click', (e) => { if (e.target.id === 'proSheet') closePro(); });
+
+// Sala Studio: el acceso vuelve a validar el código contra el backend antes de abrir el módulo.
+async function openSalaStudio() {
+  const button = $('#btnStudioList');
+  if (!navigator.onLine || !Cloud.configured() || !Plan.pro || !Plan.pro.codigo) {
+    toast('Conectate y validá tu código Banda PRO para abrir Sala Studio.', 4000); return;
+  }
+  button.disabled = true; button.textContent = 'Verificando Banda PRO…';
+  try {
+    const check = await Cloud.storageAction({ action: 'activate_code', code: Plan.pro.codigo, deviceId: DEVICE_ID });
+    if (!check || !check.ok) {
+      Plan.pro = null; Plan.save(); applyPlanUI();
+      toast('Tu acceso PRO no está activo. Volvé a validar tu código.', 4500); return;
+    }
+    Plan.pro = { codigo: check.codigo, banda: check.banda, vencimiento: check.vencimiento, disp: check.dispositivos, admin: !!check.admin };
+    Plan.save(); applyPlanUI();
+    $('#studioFrame').src = 'studio/index.html';
+    $('#studioSheet').classList.remove('hidden');
+  } catch (error) {
+    toast('No se pudo validar el acceso PRO. Revisá tu conexión e intentá nuevamente.', 4500);
+  } finally { button.disabled = false; button.textContent = 'Abrir Sala Studio'; }
+}
+function closeSalaStudio() {
+  $('#studioSheet').classList.add('hidden');
+  $('#studioFrame').src = 'about:blank';
+}
+$('#btnStudioList').addEventListener('click', openSalaStudio);
+$('#studioClose').addEventListener('click', closeSalaStudio);
+$('#studioSheet').addEventListener('click', e => { if (e.target.id === 'studioSheet') closeSalaStudio(); });
+
 /* =====================================================================
    💳 COBRO AUTOMÁTICO con Mercado Pago (Edge Function mp-webhook)
    1. La app crea un "intento" secreto y pide el link de pago a Supabase.
@@ -3241,5 +3391,13 @@ document.addEventListener('keydown', function (e) {
   if (el && el.matches && el.matches('input.name-input') && !el.closest('form')) { e.preventDefault(); el.blur(); }
 });
 </script>
+
+<!-- Sala Studio integrado en la experiencia PRO (LAB) -->
+<div id="studioSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Sala Studio">
+  <div class="sheet-card" style="height:96dvh;max-height:96dvh;padding:12px;gap:8px">
+    <div class="sheet-head"><h2>Sala Studio</h2><button id="studioClose" class="sheet-close" type="button" aria-label="Volver a Sala">✕</button></div>
+    <iframe id="studioFrame" title="i3dNut Sala Studio" src="about:blank" style="display:block;width:100%;flex:1;min-height:0;border:0;border-radius:12px;background:#111" allow="autoplay"></iframe>
+  </div>
+</div>
 </body>
 </html>
