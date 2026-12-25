@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-lab-v2';
+const CACHE = 'i3dnut-sala-lab-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -19,7 +19,8 @@ const ASSETS = [
   './icon-512.png',
   './apple-touch-icon.png',
   './logo-sala.png',
-  './privacidad.html'
+  './privacidad.html',
+  './studio/index.html'
 ];
 
 // Instalación: descarga TODOS los archivos frescos (sin la caché vieja del navegador)
@@ -70,16 +71,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3) Todo lo demás → caché primero (offline-first). Los links ?ensayo=ID abren el mismo index.html.
+  // 3) Navegación → red primero y caché como respaldo offline.
+  // Evita que una versión vieja de index.html deje todos los controles desactualizados.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req, { cache: 'no-store' }).then((res) => {
+        if (res.ok) caches.open(CACHE).then((c) => c.put('./index.html', res.clone()));
+        return res;
+      }).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  // 4) Recursos estáticos → caché primero; red y almacenamiento si aún no existen.
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
-      return fetch(req)
-        .then((res) => {
-          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-          return res;
-        })
-        .catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()));
+      return fetch(req).then((res) => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+        return res;
+      }).catch(() => Response.error());
     })
   );
 });
