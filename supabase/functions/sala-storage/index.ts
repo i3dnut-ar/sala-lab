@@ -361,7 +361,9 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       // El plan se determina en el servidor; no se confía en el navegador.
       const code=typeof body.codigo_pro==="string" ? body.codigo_pro.trim().toUpperCase() : "";
       const device=typeof body.device_id==="string" ? body.device_id : "";
-      if(!/^cel-[A-Za-z0-9]{20}$/.test(device)) return fail(400,"invalid_device_id",origin);
+      const deviceToken=typeof body.device_token==="string" ? body.device_token : "";
+      if(!/^cel-[A-Za-z0-9]{20}$/.test(device) || !/^[a-f0-9]{64}$/.test(deviceToken))
+        return fail(400,"invalid_device_credentials",origin);
       let plan="free";
       if(code) {
         plan="pro";
@@ -378,6 +380,15 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         total+=f.size;
       }
       if(total>MAX_TOTAL_BYTES) return fail(413,"payload_too_large",origin);
+
+      // Vincular la credencial privada al dispositivo al crear un ensayo,
+      // antes de habilitar la administración de su suscripción Push.
+      const deviceTokenHash=await sha256Hex(deviceToken);
+      const {data:deviceAuthorized,error:deviceAuthError}=await db.rpc("sala_register_push_device",{
+        p_device_id:device,p_token_hash:deviceTokenHash
+      });
+      if(deviceAuthError || deviceAuthorized!==true)
+        return fail(403,"device_credential_mismatch",origin);
 
       // Activar sólo después de validar toda la solicitud no privilegiada.
       if(code) {
