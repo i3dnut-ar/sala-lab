@@ -3298,5 +3298,13 @@ document.addEventListener('keydown', function (e) {
   if (el && el.matches && el.matches('input.name-input') && !el.closest('form')) { e.preventDefault(); el.blur(); }
 });
 </script>
-\n<!-- Sala Studio integrado en la experiencia PRO (LAB) -->\n<div id="studioSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Sala Studio">\n  <div class="sheet-card" style="height:96dvh;max-height:96dvh;padding:12px;gap:8px">\n    <div class="sheet-head"><h2>Sala Studio</h2><button id="studioClose" class="sheet-close" type="button" aria-label="Volver a Sala">✕</button></div>\n    <iframe id="studioFrame" title="i3dNut Sala Studio" src="about:blank" style="display:block;width:100%;flex:1;min-height:0;border:0;border-radius:12px;background:#111" allow="autoplay"></iframe>\n  </div>\n</div>\n</body>
+
+<!-- Sala Studio integrado en la experiencia PRO (LAB) -->
+<div id="studioSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Sala Studio">
+  <div class="sheet-card" style="height:96dvh;max-height:96dvh;padding:12px;gap:8px">
+    <div class="sheet-head"><h2>Sala Studio</h2><button id="studioClose" class="sheet-close" type="button" aria-label="Volver a Sala">✕</button></div>
+    <iframe id="studioFrame" title="i3dNut Sala Studio" src="about:blank" style="display:block;width:100%;flex:1;min-height:0;border:0;border-radius:12px;background:#111" allow="autoplay"></iframe>
+  </div>
+</div>
+\n</body>
 </html>
