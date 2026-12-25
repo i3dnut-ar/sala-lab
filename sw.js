@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-lab-v1';
+const CACHE = 'i3dnut-sala-lab-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -82,4 +82,40 @@ self.addEventListener('fetch', (event) => {
         .catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()));
     })
   );
+});
+
+
+/* Notificaciones Push: el servidor sólo registra el dispositivo creador del ensayo. */
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (_e) {}
+  const title = typeof payload.title === 'string' ? payload.title : 'i3dNut SALA';
+  const options = {
+    body: typeof payload.body === 'string' ? payload.body : 'Tu ensayo está próximo a vencer.',
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    tag: typeof payload.tag === 'string' ? payload.tag : 'sala-expiry',
+    renotify: false,
+    data: { url: typeof payload.url === 'string' ? payload.url : './' }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(
+    event.notification.data && event.notification.data.url || './',
+    self.registration.scope
+  ).href;
+  event.waitUntil((async () => {
+    const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clientsList) {
+      if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
+        await client.focus();
+        if ('navigate' in client && client.url !== target) await client.navigate(target);
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
 });

@@ -876,6 +876,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 
   <!-- ========== ESTADO 3a: LISTA DE ENSAYOS ========== -->
   <section id="viewList" class="view hidden">
+    <div id="expiryAlert" class="plan-note hidden" role="status" aria-live="polite" style="margin:0 0 14px;padding:12px;border:1px solid var(--warn);border-radius:12px"></div>
     <div class="list-head">
       <h2>Mis ensayos</h2>
       <button id="btnNew" class="primary-btn">＋ Nuevo</button>
@@ -903,6 +904,10 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
           <button id="btnWaLink" class="wa">🟢 Enviar por WhatsApp</button>
         </div>
         <div id="cloudExpira" class="plan-note"></div>
+        <div class="push-optin">
+          <button id="btnPushEnable" class="link-btn" type="button">🔔 Activar aviso de vencimiento en este dispositivo</button>
+          <div id="pushStatus" class="plan-note" role="status" aria-live="polite"></div>
+        </div>
         <button id="btnReupload" class="link-btn">Volver a subir (crea un link nuevo)</button>
       </div>
     </div>
@@ -1909,6 +1914,7 @@ async function openList() {
   }
   box.querySelectorAll('.session-item').forEach(b => b.addEventListener('click', () => openDetail(b.dataset.id)));
   show('list');
+  refreshExpiryAlerts();
   if (navigator.storage && navigator.storage.estimate) {
     const { usage = 0, quota = 0 } = await navigator.storage.estimate();
     $('#storageInfo').textContent = `Espacio usado: ${fmtMB(usage)}${quota ? ' de ' + fmtMB(quota) + ' disponibles' : ''}`;
@@ -2294,7 +2300,8 @@ async function uploadSession() {
     btn.textContent = '🔐 Autorizando subida…';
     const prepared = await Cloud.storageAction({
       action:'prepare', ensayoId:id, files,
-      device_id:DEVICE_ID, codigo_pro:pro ? proCode : null,
+      device_id:DEVICE_ID, device_token:PUSH_DEVICE_TOKEN,
+      codigo_pro:pro ? proCode : null,
       metadata:{nombre:s.name.slice(0,120),fecha:new Date(s.createdAt).toISOString(),
         duracion:Math.round(s.durationSec||0),temas,codigo_pro:pro?proCode:null}
     });
@@ -2330,11 +2337,95 @@ async function uploadSession() {
   }
 }
 
+
+function pushBase64UrlToBytes(value) {
+  const padding = '='.repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+
+async function refreshExpiryAlerts() {
+  const box=$('#expiryAlert');
+  if(!box) return;
+  box.classList.add('hidden');
+  if(!navigator.onLine || !Cloud.configured()) return;
+  try {
+    const result=await Cloud.storageAction({
+      action:'expiry_status',device_id:DEVICE_ID,device_token:PUSH_DEVICE_TOKEN
+    });
+    const items=Array.isArray(result.items) ? result.items : [];
+    if(!items.length) return;
+    box.innerHTML='<b>Ensayos próximos a vencer</b><ul style="margin:8px 0 0;padding-left:20px">'+
+      items.map(item=>{
+        const date=new Date(item.expira);
+        const label=Number.isNaN(date.getTime()) ? 'próximamente' : date.toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'});
+        return '<li><b>'+esc(item.nombre)+'</b> — vence '+esc(label)+'</li>';
+      }).join('')+'</ul><small>Este aviso es sólo para el dispositivo que creó los ensayos.</small>';
+    box.classList.remove('hidden');
+  } catch(error) {
+    console.warn('No se pudo consultar el estado de vencimiento',error);
+  }
+}
+
+async function enableExpiryPush() {
+  const button = $('#btnPushEnable');
+  const status = $('#pushStatus');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    status.textContent = 'Este navegador no admite notificaciones Push. Podés seguir usando SALA normalmente.';
+    return;
+  }
+  if (!navigator.onLine || !Cloud.configured()) {
+    status.textContent = 'Necesitás conexión para activar los avisos.';
+    return;
+  }
+  if (window.matchMedia('(display-mode: browser)').matches && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    status.textContent = 'En iPhone, primero agregá SALA a la pantalla de inicio y abrila desde el ícono.';
+    return;
+  }
+  button.disabled = true;
+  status.textContent = 'Preparando avisos…';
+  try {
+    const config = await Cloud.storageAction({action:'push_config'});
+    if (!config.publicKey) throw new Error('push_not_configured');
+    const permission = Notification.permission === 'granted'
+      ? 'granted'
+      : await Notification.requestPermission();
+    if (permission !== 'granted') throw new Error('notification_permission_denied');
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: pushBase64UrlToBytes(config.publicKey)
+      });
+    }
+    await Cloud.storageAction({
+      action:'push_subscribe',
+      device_id:DEVICE_ID,
+      device_token:PUSH_DEVICE_TOKEN,
+      subscription:subscription.toJSON()
+    });
+    status.textContent = 'Avisos activados en este dispositivo.';
+    button.textContent = '🔔 Avisos activados';
+  } catch (error) {
+    console.warn('No se pudieron activar avisos Push', error);
+    status.textContent = error.message === 'push_not_configured'
+      ? 'Los avisos todavía no están habilitados en el servidor.'
+      : error.message === 'notification_permission_denied'
+        ? 'No se concedió permiso para notificaciones.'
+        : 'No se pudieron activar los avisos. Probá nuevamente más tarde.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function waMessage() {
   const s = Detail.session;
   return `Acá están los temas del ensayo de hoy en i3dNut SALA:\n🎸 ${s.name}\n${s.cloud.link}\n📍 Tocá "Marcar Nota" para dejar comentarios en cada tema.`;
 }
 $('#btnUpload').addEventListener('click', uploadSession);
+$('#btnPushEnable').addEventListener('click', enableExpiryPush);
 $('#btnCopy').addEventListener('click', async () => {
   const link = $('#cloudUrl').value;
   try { await navigator.clipboard.writeText(link); }
@@ -2495,6 +2586,19 @@ const DEVICE_ID = (() => {
     try { localStorage.setItem('i3dnut-device', d); } catch (e) {}
   }
   return d;
+})();
+/* Credencial privada de este navegador para administrar su suscripción Push.
+   No se comparte en links ni se incluye en metadatos del ensayo. */
+const PUSH_DEVICE_TOKEN = (() => {
+  const key = 'i3dnut-push-device-token';
+  let token = '';
+  try { token = localStorage.getItem(key) || ''; } catch (e) {}
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    token = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+      b => b.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(key, token); } catch (e) {}
+  }
+  return token;
 })();
 const MSG_LIMITE = 'Este código Banda PRO ya alcanzó el límite máximo de 2 celulares.';
 const VENTAS = {
