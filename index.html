@@ -824,8 +824,13 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
 
-/* Sala Studio: integración visual dentro de Banda PRO */
-#studioAccess { margin: 4px 0; }
+/* Sala Studio: acceso directo desde la barra superior para cuentas PRO */
+.studio-top-btn {
+  min-width: auto; padding: 0 12px; white-space: nowrap;
+  background: linear-gradient(135deg,#d9b85c,#8d6420); color: #17120a;
+  font-size: .88rem; font-weight: 900;
+}
+#studioSheet .sheet-card { width:100%; }
 #studioAccess .wide-btn { min-height: 54px; }
 #studioSheet .sheet-card { width:100%; }
 #studioSheet iframe { color-scheme: light dark; }
@@ -838,6 +843,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
   <h1 class="brand"><img src="logo-sala.png" alt="i3dNut SALA" width="107" height="32"></h1>
   <div class="top-actions">
     <button id="btnPro" class="icon-btn pro-btn" aria-label="Banda PRO">⭐ PRO</button>
+    <button id="btnStudioList" class="icon-btn studio-top-btn hidden" type="button" aria-label="Abrir Sala Studio">🎚 Studio</button>
     <button id="btnList" class="icon-btn" aria-label="Mis ensayos">📁</button>
     <button id="btnSkin" class="icon-btn" aria-label="Cambiar skin">🎨</button>
   </div>
@@ -886,7 +892,6 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     <div class="list-head">
       <h2>Mis ensayos</h2>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
-        <button id="btnStudioList" class="primary-btn hidden" type="button" style="background:linear-gradient(135deg,#d9b85c,#8d6420);color:#17120a">🎚 Studio</button>
         <button id="btnNew" class="primary-btn">＋ Nuevo</button>
       </div>
     </div>
