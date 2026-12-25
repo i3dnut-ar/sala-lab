@@ -1,5 +1,5 @@
 /* =========================================================
-   i3dNut SALA — Service Worker v7
+   i3dNut SALA — Service Worker v8
    - La app se guarda en el teléfono: abre sin señal (Modo Avión).
    - Supabase (subidas, links, audios en la nube, pagos con Mercado Pago): SIEMPRE por la red
      (NetworkOnly). Nunca se guarda en caché ni bloquea el modo offline.
@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-lab-v3';
+const CACHE = 'i3dnut-sala-lab-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -38,11 +38,11 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activación: borra las cachés v1–v5 y toma el control de inmediato
+// Activación: limpia únicamente cachés de SALA LAB (no afecta otras apps del mismo dominio).
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('i3dnut-sala-lab-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
