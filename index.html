@@ -1074,15 +1074,16 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 <script>
 /* Diagnóstico temporal exclusivo de LAB: captura errores JS incluso si el script principal no llega a arrancar. */
 (function(){
-  function report(label, detail){
+  function report(label, detail, file, line, column){
     var box=document.getElementById('labRuntimeError');
     if(!box) return;
     var msg=detail && (detail.message || detail.reason && (detail.reason.message || String(detail.reason))) || String(detail || 'Error desconocido');
+    var where=[file || '',line ? 'línea '+line : '',column ? 'columna '+column : ''].filter(Boolean).join(' · ');
     box.hidden=false;
-    box.textContent='SALA LAB · ERROR DE EJECUCIÓN\n'+label+'\n'+msg;
+    box.textContent='SALA LAB · ERROR DE EJECUCIÓN\n'+label+'\n'+msg+(where?'\n'+where:'');
   }
-  window.addEventListener('error',function(e){report('JavaScript',e.error || e.message);});
-  window.addEventListener('unhandledrejection',function(e){report('Promesa no controlada',e.reason);});
+  window.addEventListener('error',function(e){report('JavaScript',e.error || e.message,e.filename,e.lineno,e.colno);});
+  window.addEventListener('unhandledrejection',function(e){report('Promesa no controlada',e.reason,'Promise',0,0);});
 })();
 </script>
 
@@ -2715,7 +2716,8 @@ async function openSalaStudio() {
     document.body.style.overflow = 'hidden';
     $('#studioFrame').src = 'studio/index.html';
     $('#studioSheet').classList.remove('hidden');
-    $('#studioClose').focus();
+    // No existe un botón studioClose en el contenedor: enfocar el diálogo real.
+    $('#studioSheet').focus();
   } catch (error) {
     toast('No se pudo validar el acceso PRO. Revisá tu conexión e intentá nuevamente.', 4500);
   } finally {
