@@ -191,26 +191,51 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       if(authError) return fail(503,"cleanup_auth_unavailable",origin);
       if(authorized!==true) return fail(401,"cleanup_unauthorized",origin);
 
-      const {data:expired,error:expiredError}=await db.from("ensayos")
-        .select("id,temas").not("expira","is",null).lte("expira",new Date().toISOString())
-        .order("expira",{ascending:true}).limit(100);
-      if(expiredError) return fail(500,"cleanup_lookup_failed",origin);
+      // Actualizar la retención PRO antes de seleccionar vencidos.
+      // Los códigos son válidos hasta su fecha inclusive; las 48 h comienzan
+      // al día siguiente en horario de Argentina. Una revocación manual inicia
+      // la gracia desde el momento en que se detecta.
+      const {error:proExpiryError}=await db.rpc("sala_refresh_pro_expiry");
+      if(proExpiryError) return fail(503,"cleanup_pro_expiry_failed",origin);
 
-      const paths:string[]=[];
-      for(const ensayo of (expired||[]) as any[]) {
-        for(const tema of (Array.isArray(ensayo.temas)?ensayo.temas:[])) {
-          const path=tema?.storage_path;
-          if(tema?.storage_bucket===BUCKET && validId(ensayo.id) && validPath(path,ensayo.id)) paths.push(path);
-        }
-      }
+      let deletedEnsayos=0;
       let removed=0;
-      for(let i=0;i<paths.length;i+=1000) {
-        const batch=paths.slice(i,i+1000);
-        const {error}=await db.storage.from(BUCKET).remove(batch);
-        if(error) return fail(500,"cleanup_storage_failed",origin);
-        removed+=batch.length;
+      // Procesar lotes repetidos para no dejar ensayos vencidos fuera del límite.
+      while(true) {
+        const {data:expired,error:expiredError}=await db.from("ensayos")
+          .select("id,temas").not("expira","is",null).lte("expira",new Date().toISOString())
+          .order("expira",{ascending:true}).limit(100);
+        if(expiredError) return fail(500,"cleanup_lookup_failed",origin);
+        if(!expired?.length) break;
+
+        const paths:string[]=[];
+        const ids:string[]=[];
+        for(const ensayo of expired as any[]) {
+          if(!validId(ensayo.id)) continue;
+          ids.push(ensayo.id);
+          for(const tema of (Array.isArray(ensayo.temas)?ensayo.temas:[])) {
+            const path=tema?.storage_path;
+            if(tema?.storage_bucket===BUCKET && validPath(path,ensayo.id)) paths.push(path);
+          }
+        }
+
+        // No borrar filas si Storage informa un error: permite reintentar sin
+        // perder la relación entre ensayo y objetos que aún pudieran existir.
+        for(let i=0;i<paths.length;i+=1000) {
+          const batch=paths.slice(i,i+1000);
+          const {error}=await db.storage.from(BUCKET).remove(batch);
+          if(error) return fail(500,"cleanup_storage_failed",origin);
+          removed+=batch.length;
+        }
+
+        if(ids.length) {
+          const {error:deleteError}=await db.from("ensayos").delete().in("id",ids);
+          if(deleteError) return fail(500,"cleanup_database_failed",origin);
+          deletedEnsayos+=ids.length;
+        }
+        if(expired.length<100) break;
       }
-      return reply(200,{ok:true,expiredEnsayos:expired?.length||0,removedObjects:removed},origin);
+      return reply(200,{ok:true,deletedEnsayos,removedObjects:removed},origin);
     }
 
     if(body.action==="prepare") {
