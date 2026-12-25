@@ -185,6 +185,31 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       return reply(200, data, origin);
     }
 
+    if(body.action==="expiry_status") {
+      const device=typeof body.device_id==="string" ? body.device_id : "";
+      const deviceToken=typeof body.device_token==="string" ? body.device_token : "";
+      if(!/^cel-[A-Za-z0-9]{20}$/.test(device) || !/^[a-f0-9]{64}$/.test(deviceToken))
+        return fail(400,"invalid_device_credentials",origin);
+      const tokenHash=await sha256Hex(deviceToken);
+      const {data:authorized,error:authError}=await db.rpc("sala_register_push_device",{
+        p_device_id:device,p_token_hash:tokenHash
+      });
+      if(authError || authorized!==true) return fail(403,"push_device_unauthorized",origin);
+      const now=new Date();
+      const horizon=new Date(now.getTime()+24*60*60*1000);
+      const {data,error}=await db.from("ensayos")
+        .select("id,nombre,expira")
+        .eq("owner_device_id",device)
+        .gt("expira",now.toISOString())
+        .lte("expira",horizon.toISOString())
+        .order("expira",{ascending:true})
+        .limit(20);
+      if(error) return fail(500,"expiry_status_lookup_failed",origin);
+      return reply(200,{items:(data||[]).map((e:any)=>({
+        id:e.id,nombre:String(e.nombre||"Tu ensayo").slice(0,80),expira:e.expira
+      }))},origin);
+    }
+
     if(body.action==="push_config") {
       const publicKey=Deno.env.get("VAPID_PUBLIC_KEY") || "";
       if(!publicKey) return fail(503,"push_not_configured",origin);
