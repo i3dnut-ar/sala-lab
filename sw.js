@@ -90,24 +90,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4) Documentos HTML (incluido Studio dentro de iframe) → red primero.
-  // Nunca devolver una versión HTML vieja desde caché mientras haya conexión.
-  if (req.mode === 'navigate' || req.destination === 'document' || req.destination === 'iframe') {
-    const cacheKey = new URL(req.url);
-    cacheKey.search = '';
-    event.respondWith(
-      fetch(req, { cache: 'no-store' }).then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(cacheKey.href, copy));
-        }
-        return res;
-      }).catch(() => caches.match(cacheKey.href).then(cached => cached || Response.error()))
-    );
-    return;
-  }
-
-  // 5) Recursos estáticos → caché primero; red y almacenamiento si aún no existen.
+  // 4) Recursos estáticos → caché primero; red y almacenamiento si aún no existen.
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
