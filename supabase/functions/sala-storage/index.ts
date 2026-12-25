@@ -253,9 +253,9 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       // El plan se determina en el servidor; no se confía en el navegador.
       const code=typeof body.codigo_pro==="string" ? body.codigo_pro.trim().toUpperCase() : "";
       const device=typeof body.device_id==="string" ? body.device_id : "";
+      if(!/^cel-[A-Za-z0-9]{20}$/.test(device)) return fail(400,"invalid_device_id",origin);
       let plan="free";
       if(code) {
-        if(!/^cel-[A-Za-z0-9]{20}$/.test(device)) return fail(403,"plan_not_valid",origin);
         plan="pro";
       }
       // Rechazar metadatos y archivos inválidos antes de registrar el dispositivo
@@ -281,7 +281,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       const expected=(files as any[]).map(f=>({path:f.path,contentType:f.contentType,size:f.size}));
       const {data:session,error:sessionError}=await db.from("sala_upload_sessions").insert({
         ensayo_id:id,expected_files:expected,
-        metadata:{...(metadata as any),codigo_pro:plan==="pro"?code:null},plan_snapshot:plan
+        metadata:{...(metadata as any),codigo_pro:plan==="pro"?code:null,device_id:device},plan_snapshot:plan
       }).select("id").single();
       if(sessionError||!session) return fail(500,"session_create_failed",origin);
 
@@ -325,6 +325,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
           id:session.ensayo_id,nombre:String(m.nombre).slice(0,120),fecha:m.fecha,
           duracion:Number(m.duracion)||0,temas,
           codigo_pro:session.plan_snapshot==="pro"?m.codigo_pro:null,
+          owner_device_id:typeof m.device_id==="string" && /^cel-[A-Za-z0-9]{20}$/.test(m.device_id)?m.device_id:null,
           // La vigencia se aplica en servidor: Gratis 48 horas; PRO sin vencimiento.
           expira:session.plan_snapshot==="pro"
             ? null
