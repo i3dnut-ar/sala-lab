@@ -2624,7 +2624,10 @@ function applyPlanUI() {
   const pro = Plan.isPro();
   $('#btnPro').classList.toggle('on', pro);
   $('#btnPro').textContent = pro ? '⭐ PRO ✓' : '⭐ PRO';
-  $('#btnStudioList').classList.toggle('hidden', !pro);
+  // Studio permanece visible para que el acceso sea descubrible; la apertura sigue protegida por PRO.
+  $('#btnStudioList').classList.remove('hidden');
+  $('#btnStudioList').setAttribute('aria-label', pro ? 'Abrir Sala Studio' : 'Sala Studio — función de Banda PRO');
+  $('#btnStudioList').title = pro ? 'Abrir Sala Studio' : 'Disponible con Banda PRO';
   if (!pro && document.documentElement.dataset.skin !== 'fuego') applySkin('fuego');   // Gratis = Fuego
   if (Detail.session) renderCloud();
   Avatar.render();
@@ -2661,8 +2664,12 @@ let studioReturnFocus = null;
 let studioPreviousOverflow = '';
 async function openSalaStudio() {
   const button = $('#btnStudioList');
-  if (!navigator.onLine || !Cloud.configured() || !Plan.pro || !Plan.pro.codigo) {
-    toast('Conectate y validá tu código Banda PRO para abrir Sala Studio.', 4000);
+  if (!Plan.isPro() || !Plan.pro || !Plan.pro.codigo) {
+    openPro('🎚 Sala Studio es una función exclusiva de Banda PRO.');
+    return;
+  }
+  if (!navigator.onLine || !Cloud.configured()) {
+    toast('Conectate para verificar tu acceso PRO y abrir Sala Studio.', 4000);
     return;
   }
   button.disabled = true;
