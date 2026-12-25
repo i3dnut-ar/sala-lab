@@ -92,7 +92,7 @@ self.addEventListener('fetch', (event) => {
 
   // 4) Documentos HTML (incluido Studio dentro de iframe) → red primero.
   // Nunca devolver una versión HTML vieja desde caché mientras haya conexión.
-  if (req.destination === 'document' || /\\.html?$/i.test(url.pathname)) {
+  if (req.mode === 'navigate' || req.destination === 'document' || req.destination === 'iframe') {
     const cacheKey = new URL(req.url);
     cacheKey.search = '';
     event.respondWith(
