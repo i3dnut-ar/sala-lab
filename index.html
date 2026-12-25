@@ -1008,11 +1008,6 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     <div class="sheet-head"><h2 id="proTitle"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 6.6 7 .7-5.3 4.7 1.6 7L12 17.3 5.7 21l1.6-7L2 9.3l7-.7z"/></svg>Banda PRO</h2><button id="proClose" class="sheet-close" aria-label="Cerrar">✕</button></div>
     <div id="proReason" class="pro-reason hidden"></div>
     <div id="proStatus" class="pro-status hidden"></div>
-    <div id="studioAccess" class="card hidden" style="display:flex;flex-direction:column;gap:10px">
-      <div><b>i3dNut Sala Studio</b><div class="meta">Consola de mezcla de Voz, Batería, Bajo y Resto.</div></div>
-      <button id="btnOpenStudio" class="wide-btn act-btn" type="button">Abrir Sala Studio</button>
-      <div class="plan-note">Acceso para Banda PRO. La separación real de pistas todavía no está conectada.</div>
-    </div>
     <button id="btnAdmin" class="wide-btn adm-btn hidden">🛠 Panel de administrador</button>
     <ul class="pro-list">
       <li><span class="pro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 13l3.5-4.5"/><path d="M3.5 6.5l1.6 1.4M20.5 6.5l-1.6 1.4M12 2v2.2"/></svg></span><span>Skins <b>Leyendas de Sala</b>: Crunch, Stack, Reverb y Heladera</span></li>
@@ -2704,11 +2699,16 @@ function openPro(reason) {
   $('#proReason').classList.toggle('hidden', !reason || pro);
   $('#proReason').textContent = reason || '';
   $('#proStatus').classList.toggle('hidden', !pro);
-  $('#studioAccess').classList.toggle('hidden', !pro);
   if (pro) $('#proStatus').innerHTML = `✅ Banda PRO activa: <b>${esc(Plan.pro.banda)}</b>` +
     (Plan.pro.vencimiento ? `<br><span class="meta">Vence el ${fmtFecha(new Date(Plan.pro.vencimiento + 'T12:00:00').getTime())}</span>` : '<br><span class="meta">Sin vencimiento</span>') +
     `<br><span class="meta">Tu código:</span> <span class="pro-code">${esc(Plan.pro.codigo)}</span>` +
-    `<br><span class="meta">${Plan.pro.admin ? '🛠 Código de administrador · celulares ilimitados' : Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>`;
+    `<br><span class="meta">${Plan.pro.admin ? '🛠 Código de administrador · celulares ilimitados' : Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>
+    <div style="margin-top:14px;padding:14px;border:1px solid #9b8b68;border-radius:12px;background:rgba(255,255,255,.42);display:flex;flex-direction:column;gap:9px">
+      <b style="font-size:1.05rem">i3dNut Sala Studio</b>
+      <span class="meta">Consola de mezcla: Voz, Batería, Bajo y Resto.</span>
+      <button id="btnOpenStudio" class="wide-btn act-btn" type="button">Abrir Sala Studio</button>
+      <span class="meta">La separación real de pistas todavía no está conectada.</span>
+    </div>`;
   $('#btnAdmin').classList.toggle('hidden', !(pro && Plan.pro.admin));
   Pago.renderPend();
   if (LAB_MODE) { $('#proBuy').classList.add('hidden'); $('#btnAdmin').classList.add('hidden'); }
