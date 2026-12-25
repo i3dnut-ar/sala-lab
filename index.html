@@ -2746,7 +2746,7 @@ if (studioSheet) {
     if (e.origin !== location.origin || e.source !== $('#studioFrame').contentWindow) return;
     if (e.data && e.data.type === 'i3dnut-studio-close') closeSalaStudio();
     if (e.data && e.data.type === 'i3dnut-studio-error') {
-      const detail = [e.data.message, e.data.file, e.data.line ? 'línea ' + e.data.line : ''].filter(Boolean).join(' · ');
+      const detail = [e.data.message, e.data.file, e.data.line ? 'línea ' + e.data.line : '', e.data.column ? 'columna ' + e.data.column : ''].filter(Boolean).join(' · ');
       let panel = $('#studioErrorDetail');
       if (!panel) {
         panel = document.createElement('div');
