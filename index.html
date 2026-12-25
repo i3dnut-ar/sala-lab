@@ -211,8 +211,6 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 #slotAvatarRec .av-stage { justify-content: center; padding: 4px; background: transparent; }
 #slotAvatarRec .av-btn { width: 96px; height: 108px; }
 #slotAvatarRec .av-meta { display: none; }
-.av-stage { cursor: pointer; }
-.av-stage .av-btn { pointer-events: none; }
 .av-stage.float { position: fixed; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 30; padding: 4px; border-radius: 22px; box-shadow: 0 8px 30px rgba(0,0,0,.6); border: 2px solid color-mix(in srgb, var(--primary) 50%, transparent); }
 .av-stage.float .av-btn { width: 78px; height: 88px; }
 .av-stage.float .av-meta { display: none; }
@@ -988,7 +986,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 </div>
 
 <!-- 🕺 Avatar animado (Banda PRO) y vista previa con candado (Gratis) -->
-<div id="avatarStage" class="av-stage hidden" role="button" tabindex="0" aria-label="Cambiar estilo de la banda">
+<div id="avatarStage" class="av-stage hidden">
   <button id="avatarPick" class="av-btn" type="button" aria-label="Cambiar avatar"><div id="avatarSvg" class="av-svg"></div></button>
   <div class="av-meta"><b id="avatarName"></b><span>Tocá para cambiar de estilo</span></div>
 </div>
@@ -1076,16 +1074,16 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 <script>
 /* Diagnóstico temporal exclusivo de LAB: captura errores JS incluso si el script principal no llega a arrancar. */
 (function(){
-  function report(label, detail, source){
+  function report(label, detail, file, line, column){
     var box=document.getElementById('labRuntimeError');
     if(!box) return;
     var msg=detail && (detail.message || detail.reason && (detail.reason.message || String(detail.reason))) || String(detail || 'Error desconocido');
-    var where=source && source.filename ? '\\n'+source.filename.split('/').pop()+':'+(source.lineno || 0)+':'+(source.colno || 0) : '';
+    var where=[file || '',line ? 'línea '+line : '',column ? 'columna '+column : ''].filter(Boolean).join(' · ');
     box.hidden=false;
-    box.textContent='SALA LAB · ERROR DE EJECUCIÓN\n'+label+'\n'+msg+where;
+    box.textContent='SALA LAB · ERROR DE EJECUCIÓN\n'+label+'\n'+msg+(where?'\n'+where:'');
   }
-  window.addEventListener('error',function(e){report('JavaScript',e.error || e.message,e);},true);
-  window.addEventListener('unhandledrejection',function(e){report('Promesa no controlada',e.reason);});
+  window.addEventListener('error',function(e){report('JavaScript',e.error || e.message,e.filename,e.lineno,e.colno);});
+  window.addEventListener('unhandledrejection',function(e){report('Promesa no controlada',e.reason,'Promise',0,0);});
 })();
 </script>
 
@@ -2547,15 +2545,32 @@ $('#sharedList').addEventListener('play', (e) => $('#sharedList').querySelectorA
    ===================================================================== */
 const FREE_NOTAS = 3;                                 // notas por tema en el plan Gratis
 
-/* 📱 Identificador único y permanente de ESTE celular/navegador (para el límite de 2 por código) */
+/* 📱 Identificador estable del dispositivo.
+   En iOS, Safari y la PWA instalada pueden mantener almacenes locales separados.
+   La cookie first-party permite reutilizar el mismo ID cuando WebKit comparte el
+   almacén de cookies entre ambos contextos; localStorage queda como respaldo. */
 const DEVICE_ID = (() => {
-  let d = null;
-  try { d = localStorage.getItem('i3dnut-device'); } catch (e) {}
+  const cookieName = 'i3dnut-device';
+  const readCookie = () => {
+    try {
+      const item = document.cookie.split('; ').find(x => x.startsWith(cookieName + '='));
+      return item ? decodeURIComponent(item.slice(cookieName.length + 1)) : null;
+    } catch (e) { return null; }
+  };
+  const writeCookie = value => {
+    try {
+      document.cookie = cookieName + '=' + encodeURIComponent(value) +
+        '; Max-Age=31536000; Path=/sala-lab/; SameSite=Lax; Secure';
+    } catch (e) {}
+  };
+  let d = readCookie();
+  if (!d) { try { d = localStorage.getItem(cookieName); } catch (e) {} }
   if (!d) {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
     d = 'cel-' + Array.from(crypto.getRandomValues(new Uint8Array(20)), b => abc[b % abc.length]).join('');
-    try { localStorage.setItem('i3dnut-device', d); } catch (e) {}
   }
+  try { localStorage.setItem(cookieName, d); } catch (e) {}
+  writeCookie(d);
   return d;
 })();
 const MSG_LIMITE = 'Este código Banda PRO ya alcanzó el límite máximo de 2 celulares.';
@@ -2621,10 +2636,7 @@ const Plan = {
     return true;
   },
   async revalidate() {
-    // En LAB la validación ya ocurre al activar el código. No volver a registrar el mismo
-    // código al iniciar cada contexto (Safari y PWA instalada pueden tener almacenes separados
-    // en iOS y generar DEVICE_ID distintos), porque consume cupos de prueba y puede degradar PRO.
-    if (LAB_MODE || !this.pro || !navigator.onLine || !Cloud.configured()) return;
+    if (!this.pro || !navigator.onLine || !Cloud.configured()) return;
     try {
       const r = await Cloud.storageAction({
         action: 'activate_code', code: this.pro.codigo, deviceId: DEVICE_ID
@@ -2716,16 +2728,12 @@ async function openSalaStudio() {
       Plan.save();
       applyPlanUI();
     }
-    studioReturnFocus = button;
-    studioPreviousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    $('#studioFrame').src = 'studio/index.html';
-    $('#studioSheet').classList.remove('hidden');
-    // El encabezado del modal está oculto en modo pantalla completa; enfocar el contenedor evita buscar un botón inexistente.
-    $('#studioSheet').focus({ preventScroll: true });
+    // Abrir Studio como ruta de primer nivel: mismo viewport en Safari y en la app instalada.
+    // Se conserva el historial para que el botón SALA vuelva a esta pantalla.
+    location.href = new URL('studio/index.html', location.href).href;
+    return;
   } catch (error) {
-    console.error('SALA Studio: no se pudo abrir', error);
-    toast('No se pudo abrir Studio: ' + (error && error.message ? error.message : 'error inesperado'), 5000);
+    toast('No se pudo validar el acceso PRO. Revisá tu conexión e intentá nuevamente.', 4500);
   } finally {
     button.disabled = false;
     button.textContent = '🎚 Studio';
@@ -2749,7 +2757,7 @@ if (studioSheet) {
     if (e.origin !== location.origin || e.source !== $('#studioFrame').contentWindow) return;
     if (e.data && e.data.type === 'i3dnut-studio-close') closeSalaStudio();
     if (e.data && e.data.type === 'i3dnut-studio-error') {
-      const detail = [e.data.message, e.data.file, e.data.line ? 'línea ' + e.data.line : '', e.data.column ? 'columna ' + e.data.column : ''].filter(Boolean).join(' · ');
+      const detail = [e.data.message, e.data.file, e.data.line ? 'línea ' + e.data.line : ''].filter(Boolean).join(' · ');
       let panel = $('#studioErrorDetail');
       if (!panel) {
         panel = document.createElement('div');
@@ -3188,16 +3196,7 @@ function openAvatarSheet() {
     `<button type="button" class="av-opt${id === Avatar.id ? ' on' : ''}" data-id="${id}">${avatarSVG(id)}<span>${a.emoji} ${a.nombre}</span></button>`).join('');
   $('#avatarSheet').classList.remove('hidden');
 }
-const avatarStage = $('#avatarStage');
-function activateAvatarPicker() {
-  if (Plan.isPro() && !avatarStage.classList.contains('hidden')) openAvatarSheet();
-}
-avatarStage.addEventListener('click', activateAvatarPicker);
-avatarStage.addEventListener('keydown', (e) => {
-  if (e.target !== avatarStage || (e.key !== 'Enter' && e.key !== ' ')) return;
-  e.preventDefault();
-  activateAvatarPicker();
-});
+$('#avatarPick').addEventListener('click', () => { if (Plan.isPro()) openAvatarSheet(); });
 $('#avatarGrid').addEventListener('click', (e) => {
   const b = e.target.closest('.av-opt'); if (!b) return;
   Avatar.setId(b.dataset.id); $('#avatarSheet').classList.add('hidden');
@@ -3386,28 +3385,18 @@ $('#btnDeleteSession').addEventListener('click', async () => {
   // Service Worker: guarda la app en el teléfono para que abra sin internet
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(registration => {
-      // Fuerza una consulta de versión al servidor al abrir SALA, también desde la PWA instalada.
-      registration.update().catch(err => console.warn('No se pudo comprobar la actualización del SW', err));
-      // Si hay una versión esperando, la activa solo cuando no hay una grabación en curso.
-      const activateWaiting = () => {
-        if (Rec.state === 'idle' && registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-      };
-      registration.addEventListener('updatefound', () => {
-        const installing = registration.installing;
-        if (!installing) return;
-        installing.addEventListener('statechange', () => {
-          if (installing.state === 'installed') activateWaiting();
-        });
-      });
-      activateWaiting();
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          registration.update().catch(err => console.warn('No se pudo comprobar la actualización del SW', err));
-          activateWaiting();
-        }
-      });
-    }).catch(err => console.warn('SW no registrado', err));
+    // Evita validar sw.js contra caché HTTP y busca actualizaciones al abrir/volver a la app.
+    let swRegistration = null;
+    const checkSwUpdate = () => {
+      if (swRegistration) swRegistration.update().catch(err => console.warn('SW update', err));
+    };
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then(reg => { swRegistration = reg; return reg.update(); })
+      .catch(err => console.warn('SW no registrado/actualizado', err));
+    window.addEventListener('pageshow', checkSwUpdate);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkSwUpdate();
+    });
     // Cuando se instala una versión nueva, recarga UNA vez (nunca en medio de una grabación)
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
