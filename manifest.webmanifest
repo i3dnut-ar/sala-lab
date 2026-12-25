@@ -1,7 +1,7 @@
 {
-  "name": "i3dNut SALA LAB",
-  "short_name": "SALA LAB",
-  "description": "Entorno de pruebas aislado de i3dNut SALA.",
+  "name": "i3dNut SALA PRO LAB",
+  "short_name": "SALA PRO",
+  "description": "Versión de pruebas PRO de i3dNut SALA. Entorno aislado LAB.",
   "lang": "es-AR",
   "id": "./",
   "start_url": "./",
@@ -11,8 +11,20 @@
   "background_color": "#050505",
   "theme_color": "#050505",
   "icons": [
-    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }
