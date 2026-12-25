@@ -1,0 +1,66 @@
+name: SALA LAB — Validación estática
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - feature/lab-push-expiry-notifications
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate inline JavaScript in index.html
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b([^>]*)>([\\s\\S]*?)</script\\s*>", html, re.I)
+          count = 0
+          for attrs, body in scripts:
+              if re.search(r"\\bsrc\\s*=", attrs, re.I):
+                  continue
+              if not body.strip():
+                  continue
+              count += 1
+              Path(f"/tmp/sala-inline-{count}.js").write_text(body, encoding="utf-8")
+          if not count:
+              raise SystemExit("No se encontraron scripts inline para validar")
+          print(f"Scripts inline encontrados: {count}")
+          PY
+          for file in /tmp/sala-inline-*.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+
+      - name: Validate service worker JavaScript
+        run: node --check sw.js
+
+      - name: Validate LAB configuration guard
+        run: |
+          node --check config.js
+          grep -q "https://vajuymdinxiykycvmvmy.supabase.co" config.js
+          ! grep -q "fyghfccikqntjkfmjbpf" config.js
+
+      - name: Validate Edge Function TypeScript
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --no-lock supabase/functions/sala-storage/index.ts
