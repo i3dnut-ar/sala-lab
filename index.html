@@ -876,6 +876,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 
   <!-- ========== ESTADO 3a: LISTA DE ENSAYOS ========== -->
   <section id="viewList" class="view hidden">
+    <div id="expiryAlert" class="plan-note hidden" role="status" aria-live="polite" style="margin:0 0 14px;padding:12px;border:1px solid var(--warn);border-radius:12px"></div>
     <div class="list-head">
       <h2>Mis ensayos</h2>
       <button id="btnNew" class="primary-btn">＋ Nuevo</button>
@@ -1913,6 +1914,7 @@ async function openList() {
   }
   box.querySelectorAll('.session-item').forEach(b => b.addEventListener('click', () => openDetail(b.dataset.id)));
   show('list');
+  refreshExpiryAlerts();
   if (navigator.storage && navigator.storage.estimate) {
     const { usage = 0, quota = 0 } = await navigator.storage.estimate();
     $('#storageInfo').textContent = `Espacio usado: ${fmtMB(usage)}${quota ? ' de ' + fmtMB(quota) + ' disponibles' : ''}`;
@@ -2341,6 +2343,29 @@ function pushBase64UrlToBytes(value) {
   const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
   const raw = atob(base64);
   return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+
+async function refreshExpiryAlerts() {
+  const box=$('#expiryAlert');
+  if(!box) return;
+  box.classList.add('hidden');
+  if(!navigator.onLine || !Cloud.configured()) return;
+  try {
+    const result=await Cloud.storageAction({
+      action:'expiry_status',device_id:DEVICE_ID,device_token:PUSH_DEVICE_TOKEN
+    });
+    const items=Array.isArray(result.items) ? result.items : [];
+    if(!items.length) return;
+    box.innerHTML='<b>Ensayos próximos a vencer</b><ul style="margin:8px 0 0;padding-left:20px">'+
+      items.map(item=>{
+        const date=new Date(item.expira);
+        const label=Number.isNaN(date.getTime()) ? 'próximamente' : date.toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'});
+        return '<li><b>'+esc(item.nombre)+'</b> — vence '+esc(label)+'</li>';
+      }).join('')+'</ul><small>Este aviso es sólo para el dispositivo que creó los ensayos.</small>';
+    box.classList.remove('hidden');
+  } catch(error) {
+    console.warn('No se pudo consultar el estado de vencimiento',error);
+  }
 }
 
 async function enableExpiryPush() {
