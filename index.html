@@ -885,7 +885,10 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     <div id="expiryAlert" class="plan-note hidden" role="status" aria-live="polite" style="margin:0 0 14px;padding:12px;border:1px solid var(--warn);border-radius:12px"></div>
     <div class="list-head">
       <h2>Mis ensayos</h2>
-      <button id="btnNew" class="primary-btn">＋ Nuevo</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+        <button id="btnStudioList" class="primary-btn hidden" type="button" style="background:linear-gradient(135deg,#d9b85c,#8d6420);color:#17120a">🎚 Studio</button>
+        <button id="btnNew" class="primary-btn">＋ Nuevo</button>
+      </div>
     </div>
     <div id="sessionList" class="view"></div>
     <div id="storageInfo" class="storage"></div>
@@ -2689,6 +2692,7 @@ function applyPlanUI() {
   const pro = Plan.isPro();
   $('#btnPro').classList.toggle('on', pro);
   $('#btnPro').textContent = pro ? '⭐ PRO ✓' : '⭐ PRO';
+  $('#btnStudioList').classList.toggle('hidden', !pro);
   if (!pro && document.documentElement.dataset.skin !== 'fuego') applySkin('fuego');   // Gratis = Fuego
   if (Detail.session) renderCloud();
   Avatar.render();
@@ -2703,12 +2707,7 @@ function openPro(reason) {
     (Plan.pro.vencimiento ? `<br><span class="meta">Vence el ${fmtFecha(new Date(Plan.pro.vencimiento + 'T12:00:00').getTime())}</span>` : '<br><span class="meta">Sin vencimiento</span>') +
     `<br><span class="meta">Tu código:</span> <span class="pro-code">${esc(Plan.pro.codigo)}</span>` +
     `<br><span class="meta">${Plan.pro.admin ? '🛠 Código de administrador · celulares ilimitados' : Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>
-    <div style="margin-top:14px;padding:14px;border:1px solid #9b8b68;border-radius:12px;background:rgba(255,255,255,.42);display:flex;flex-direction:column;gap:9px">
-      <b style="font-size:1.05rem">i3dNut Sala Studio</b>
-      <span class="meta">Consola de mezcla: Voz, Batería, Bajo y Resto.</span>
-      <button id="btnOpenStudio" class="wide-btn act-btn" type="button">Abrir Sala Studio</button>
-      <span class="meta">La separación real de pistas todavía no está conectada.</span>
-    </div>`;
+`;
   $('#btnAdmin').classList.toggle('hidden', !(pro && Plan.pro.admin));
   Pago.renderPend();
   if (LAB_MODE) { $('#proBuy').classList.add('hidden'); $('#btnAdmin').classList.add('hidden'); }
@@ -2728,7 +2727,7 @@ $('#proSheet').addEventListener('click', (e) => { if (e.target.id === 'proSheet'
 
 // Sala Studio: el acceso vuelve a validar el código contra el backend antes de abrir el módulo.
 async function openSalaStudio() {
-  const button = $('#btnOpenStudio');
+  const button = $('#btnStudioList');
   if (!navigator.onLine || !Cloud.configured() || !Plan.pro || !Plan.pro.codigo) {
     toast('Conectate y validá tu código Banda PRO para abrir Sala Studio.', 4000); return;
   }
@@ -2751,7 +2750,7 @@ function closeSalaStudio() {
   $('#studioSheet').classList.add('hidden');
   $('#studioFrame').src = 'about:blank';
 }
-$('#btnOpenStudio').addEventListener('click', openSalaStudio);
+$('#btnStudioList').addEventListener('click', openSalaStudio);
 $('#studioClose').addEventListener('click', closeSalaStudio);
 $('#studioSheet').addEventListener('click', e => { if (e.target.id === 'studioSheet') closeSalaStudio(); });
 
