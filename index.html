@@ -2545,15 +2545,32 @@ $('#sharedList').addEventListener('play', (e) => $('#sharedList').querySelectorA
    ===================================================================== */
 const FREE_NOTAS = 3;                                 // notas por tema en el plan Gratis
 
-/* 📱 Identificador único y permanente de ESTE celular/navegador (para el límite de 2 por código) */
+/* 📱 Identificador estable del dispositivo.
+   En iOS, Safari y la PWA instalada pueden mantener almacenes locales separados.
+   La cookie first-party permite reutilizar el mismo ID cuando WebKit comparte el
+   almacén de cookies entre ambos contextos; localStorage queda como respaldo. */
 const DEVICE_ID = (() => {
-  let d = null;
-  try { d = localStorage.getItem('i3dnut-device'); } catch (e) {}
+  const cookieName = 'i3dnut-device';
+  const readCookie = () => {
+    try {
+      const item = document.cookie.split('; ').find(x => x.startsWith(cookieName + '='));
+      return item ? decodeURIComponent(item.slice(cookieName.length + 1)) : null;
+    } catch (e) { return null; }
+  };
+  const writeCookie = value => {
+    try {
+      document.cookie = cookieName + '=' + encodeURIComponent(value) +
+        '; Max-Age=31536000; Path=/sala-lab/; SameSite=Lax; Secure';
+    } catch (e) {}
+  };
+  let d = readCookie();
+  if (!d) { try { d = localStorage.getItem(cookieName); } catch (e) {} }
   if (!d) {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
     d = 'cel-' + Array.from(crypto.getRandomValues(new Uint8Array(20)), b => abc[b % abc.length]).join('');
-    try { localStorage.setItem('i3dnut-device', d); } catch (e) {}
   }
+  try { localStorage.setItem(cookieName, d); } catch (e) {}
+  writeCookie(d);
   return d;
 })();
 const MSG_LIMITE = 'Este código Banda PRO ya alcanzó el límite máximo de 2 celulares.';
