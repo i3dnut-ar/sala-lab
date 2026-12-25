@@ -211,6 +211,8 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 #slotAvatarRec .av-stage { justify-content: center; padding: 4px; background: transparent; }
 #slotAvatarRec .av-btn { width: 96px; height: 108px; }
 #slotAvatarRec .av-meta { display: none; }
+.av-stage { cursor: pointer; }
+.av-stage .av-btn { pointer-events: none; }
 .av-stage.float { position: fixed; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 30; padding: 4px; border-radius: 22px; box-shadow: 0 8px 30px rgba(0,0,0,.6); border: 2px solid color-mix(in srgb, var(--primary) 50%, transparent); }
 .av-stage.float .av-btn { width: 78px; height: 88px; }
 .av-stage.float .av-meta { display: none; }
@@ -986,7 +988,7 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 </div>
 
 <!-- 🕺 Avatar animado (Banda PRO) y vista previa con candado (Gratis) -->
-<div id="avatarStage" class="av-stage hidden">
+<div id="avatarStage" class="av-stage hidden" role="button" tabindex="0" aria-label="Cambiar estilo de la banda">
   <button id="avatarPick" class="av-btn" type="button" aria-label="Cambiar avatar"><div id="avatarSvg" class="av-svg"></div></button>
   <div class="av-meta"><b id="avatarName"></b><span>Tocá para cambiar de estilo</span></div>
 </div>
@@ -3183,7 +3185,16 @@ function openAvatarSheet() {
     `<button type="button" class="av-opt${id === Avatar.id ? ' on' : ''}" data-id="${id}">${avatarSVG(id)}<span>${a.emoji} ${a.nombre}</span></button>`).join('');
   $('#avatarSheet').classList.remove('hidden');
 }
-$('#avatarPick').addEventListener('click', () => { if (Plan.isPro()) openAvatarSheet(); });
+const avatarStage = $('#avatarStage');
+function activateAvatarPicker() {
+  if (Plan.isPro() && !avatarStage.classList.contains('hidden')) openAvatarSheet();
+}
+avatarStage.addEventListener('click', activateAvatarPicker);
+avatarStage.addEventListener('keydown', (e) => {
+  if (e.target !== avatarStage || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault();
+  activateAvatarPicker();
+});
 $('#avatarGrid').addEventListener('click', (e) => {
   const b = e.target.closest('.av-opt'); if (!b) return;
   Avatar.setId(b.dataset.id); $('#avatarSheet').classList.add('hidden');
