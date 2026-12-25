@@ -3368,7 +3368,18 @@ $('#btnDeleteSession').addEventListener('click', async () => {
   // Service Worker: guarda la app en el teléfono para que abra sin internet
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW no registrado', err));
+    // Evita validar sw.js contra caché HTTP y busca actualizaciones al abrir/volver a la app.
+    let swRegistration = null;
+    const checkSwUpdate = () => {
+      if (swRegistration) swRegistration.update().catch(err => console.warn('SW update', err));
+    };
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then(reg => { swRegistration = reg; return reg.update(); })
+      .catch(err => console.warn('SW no registrado/actualizado', err));
+    window.addEventListener('pageshow', checkSwUpdate);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkSwUpdate();
+    });
     // Cuando se instala una versión nueva, recarga UNA vez (nunca en medio de una grabación)
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
