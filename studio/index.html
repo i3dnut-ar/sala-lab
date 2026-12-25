@@ -378,6 +378,39 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
 }
 /* Estado de cada pista (v2): sin pista o con error se atenúa el nombre del canal */
 .strip[data-st=empty] .nm,.strip[data-st=error] .nm,.strip[data-st=loading] .nm{opacity:.45}.strip[data-st=error] .nm{text-decoration:line-through}
+
+/* Responsive real para teléfonos en vertical: canales legibles y mezcla por desplazamiento horizontal. */
+@media (max-width:600px) and (orientation:portrait){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  .studio-top{position:sticky;top:0;min-height:52px;padding:5px max(10px,env(safe-area-inset-right)) 5px max(10px,env(safe-area-inset-left));grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
+  .studio-back{min-height:40px;padding:0 10px;font-size:14px}
+  .studio-brand{gap:5px}
+  .studio-brand .logo{width:clamp(66px,20vw,92px)}
+  .studio-brand strong{font-size:clamp(15px,4.5vw,19px);letter-spacing:1px}
+  .studio-pro{font-size:9px;padding:4px 6px;white-space:nowrap}
+  .wrap{width:100%;max-width:none;margin:0;padding:8px max(8px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:8px}
+  .hw,.card{padding:9px}
+  .desk{width:100%;max-width:100%;padding:7px 5px;overflow:hidden}
+  .strips{display:flex;flex-wrap:nowrap;gap:7px;width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 2px 10px;scroll-snap-type:x mandatory;scroll-padding-inline:2px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:thin}
+  .strip,.strip.mst{flex:0 0 clamp(108px,31vw,132px);width:clamp(108px,31vw,132px);min-width:0;scroll-snap-align:start;padding:11px 5px;gap:7px}
+  .strip .nm{font-size:clamp(13px,3.8vw,16px)}
+  .strip .knob{width:38px;height:38px}
+  .strip .fz{height:clamp(145px,24svh,230px);min-height:145px}
+  .strip .track{width:30px}
+  .strip .scale{width:23px;font-size:11px}
+  .strip .lcr button{height:30px;max-width:none}
+  .strip .ms button{height:32px;max-width:none}
+  .strip .db{font-size:14px}
+  .mst .vus{grid-template-columns:1fr;gap:5px;margin:4px 0}
+  .mst .plate{padding:4px 6px}
+  .mst .plate img{width:auto;height:20px;max-width:100%;margin:0 auto}
+  .desk .sheet{max-width:calc(100vw - 24px)}
+  .hint{padding:0 4px;font-size:12px}
+}
+@media (max-width:380px) and (orientation:portrait){
+  .studio-top{gap:5px}.studio-back{padding:0 7px}.studio-brand .logo{width:64px}.studio-pro{font-size:8px;padding:3px 5px}
+  .strip,.strip.mst{flex-basis:112px;width:112px}
+}
 </style>
 </head>
 <body>
