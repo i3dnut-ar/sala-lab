@@ -32,10 +32,10 @@ jobs:
           from pathlib import Path
 
           html = Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\\b([^>]*)>([\\s\\S]*?)</script\\s*>", html, re.I)
+          scripts = re.findall(r"<script\b([^>]*)>([\s\S]*?)</script\s*>", html, re.I)
           count = 0
           for attrs, body in scripts:
-              if re.search(r"\\bsrc\\s*=", attrs, re.I):
+              if re.search(r"\bsrc\s*=", attrs, re.I):
                   continue
               if not body.strip():
                   continue
