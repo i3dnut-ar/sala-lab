@@ -193,11 +193,17 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
 
     if(body.action==="push_subscribe") {
       const device=typeof body.device_id==="string" ? body.device_id : "";
+      const deviceToken=typeof body.device_token==="string" ? body.device_token : "";
       const sub=body.subscription as any;
-      if(!/^cel-[A-Za-z0-9]{20}$/.test(device) ||
+      if(!/^cel-[A-Za-z0-9]{20}$/.test(device) || deviceToken.length!==64 ||
          !sub || typeof sub.endpoint!=="string" || !sub.endpoint.startsWith("https://") ||
          !sub.keys || typeof sub.keys.p256dh!=="string" || typeof sub.keys.auth!=="string")
         return fail(400,"invalid_push_subscription",origin);
+      const tokenHash=await sha256Hex(deviceToken);
+      const {data:authorized,error:authError}=await db.rpc("sala_register_push_device",{
+        p_device_id:device,p_token_hash:tokenHash
+      });
+      if(authError || authorized!==true) return fail(403,"push_device_unauthorized",origin);
       const {error}=await db.from("sala_push_subscriptions").upsert({
         device_id:device, endpoint:sub.endpoint,
         p256dh:sub.keys.p256dh, auth:sub.keys.auth,
@@ -210,7 +216,14 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
 
     if(body.action==="push_unsubscribe") {
       const device=typeof body.device_id==="string" ? body.device_id : "";
-      if(!/^cel-[A-Za-z0-9]{20}$/.test(device)) return fail(400,"invalid_device_id",origin);
+      const deviceToken=typeof body.device_token==="string" ? body.device_token : "";
+      if(!/^cel-[A-Za-z0-9]{20}$/.test(device) || deviceToken.length!==64)
+        return fail(400,"invalid_device_id",origin);
+      const tokenHash=await sha256Hex(deviceToken);
+      const {data:authorized,error:authError}=await db.rpc("sala_register_push_device",{
+        p_device_id:device,p_token_hash:tokenHash
+      });
+      if(authError || authorized!==true) return fail(403,"push_device_unauthorized",origin);
       const {error}=await db.from("sala_push_subscriptions")
         .update({disabled_at:new Date().toISOString(),updated_at:new Date().toISOString()})
         .eq("device_id",device);
@@ -232,78 +245,62 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       const {error:proExpiryError}=await db.rpc("sala_refresh_pro_expiry");
       if(proExpiryError) return fail(503,"cleanup_pro_expiry_failed",origin);
 
-      // Crear avisos idempotentes para ensayos cuyo vencimiento está dentro de 24 h.
+      const {error:cancelError}=await db.rpc("sala_cancel_stale_expiry_notifications");
+      if(cancelError) return fail(500,"expiry_notice_cancel_failed",origin);
       const now=new Date();
       const horizon=new Date(now.getTime()+24*60*60*1000);
       const {data:soon,error:soonError}=await db.from("ensayos")
-        .select("id,expira,owner_device_id,nombre")
-        .not("expira","is",null).not("owner_device_id","is",null)
-        .gt("expira",now.toISOString()).lte("expira",horizon.toISOString())
-        .limit(200);
+        .select("id,expira,owner_device_id").not("expira","is",null)
+        .not("owner_device_id","is",null).gt("expira",now.toISOString())
+        .lte("expira",horizon.toISOString()).limit(200);
       if(soonError) return fail(500,"expiry_notice_lookup_failed",origin);
-      if(soon?.length) {
-        const rows=(soon as any[]).map(e=>({
-          ensayo_id:e.id,device_id:e.owner_device_id,
-          scheduled_for:new Date(new Date(e.expira).getTime()-24*60*60*1000).toISOString(),
-          status:"pending"
-        }));
-        const {error:queueError}=await db.from("sala_expiry_notifications")
-          .upsert(rows,{onConflict:"ensayo_id",ignoreDuplicates:true});
-        if(queueError) return fail(500,"expiry_notice_queue_failed",origin);
+      for(const e of (soon||[]) as any[]) {
+        const {error}=await db.rpc("sala_queue_expiry_notification",{
+          p_ensayo_id:e.id,p_device_id:e.owner_device_id,p_expiry_at:e.expira
+        });
+        if(error) return fail(500,"expiry_notice_queue_failed",origin);
       }
-
-      let pushSent=0;
-      let pushFailed=0;
+      let pushSent=0, pushFailed=0;
       const vapidPublic=Deno.env.get("VAPID_PUBLIC_KEY") || "";
       const vapidPrivate=Deno.env.get("VAPID_PRIVATE_KEY") || "";
       const vapidSubject=Deno.env.get("VAPID_SUBJECT") || "";
       if(vapidPublic && vapidPrivate && vapidSubject) {
-        const {data:pending,error:pendingError}=await db.from("sala_expiry_notifications")
-          .select("ensayo_id,device_id")
-          .in("status",["pending","failed"]).is("sent_at",null)
-          .lte("scheduled_for",now.toISOString()).limit(100);
-        if(pendingError) return fail(500,"expiry_notice_pending_lookup_failed",origin);
+        const {data:pending,error}=await db.rpc("sala_claim_expiry_notifications",{p_limit:50});
+        if(error) return fail(500,"expiry_notice_claim_failed",origin);
         for(const notice of (pending||[]) as any[]) {
           const {data:subscription}=await db.from("sala_push_subscriptions")
             .select("endpoint,p256dh,auth").eq("device_id",notice.device_id)
             .is("disabled_at",null).maybeSingle();
-          if(!subscription) continue;
           const {data:ensayo}=await db.from("ensayos")
             .select("id,nombre,expira,owner_device_id").eq("id",notice.ensayo_id).maybeSingle();
-          if(!ensayo || ensayo.owner_device_id!==notice.device_id ||
+          if(!subscription || !ensayo || ensayo.owner_device_id!==notice.device_id ||
              !ensayo.expira || new Date(ensayo.expira).getTime()<=Date.now()) {
-            await db.from("sala_expiry_notifications").update({
-              status:"skipped",updated_at:new Date().toISOString()
-            }).eq("ensayo_id",notice.ensayo_id);
+            await db.rpc("sala_finish_expiry_notification",{
+              p_ensayo_id:notice.ensayo_id,p_success:false,p_error:"subscription_or_owner_invalid"
+            });
             continue;
           }
           try {
-            await webpush.sendNotification({
-              endpoint:subscription.endpoint,
-              keys:{p256dh:subscription.p256dh,auth:subscription.auth}
-            },JSON.stringify({
+            await webpush.sendNotification({endpoint:subscription.endpoint,
+              keys:{p256dh:subscription.p256dh,auth:subscription.auth}},JSON.stringify({
               title:"i3dNut SALA: ensayo por vencer",
               body:`“${String(ensayo.nombre||"Tu ensayo").slice(0,80)}” vence en menos de 24 horas.`,
-              tag:`sala-expiry-${notice.ensayo_id}`,
-              url:"./"
+              tag:`sala-expiry-${notice.ensayo_id}`,url:"./"
             }),{vapidDetails:{subject:vapidSubject,publicKey:vapidPublic,privateKey:vapidPrivate}});
-            await db.from("sala_expiry_notifications").update({
-              status:"sent",sent_at:new Date().toISOString(),attempts:1,
-              updated_at:new Date().toISOString(),last_error:null
-            }).eq("ensayo_id",notice.ensayo_id).is("sent_at",null);
+            const {error:finishError}=await db.rpc("sala_finish_expiry_notification",{
+              p_ensayo_id:notice.ensayo_id,p_success:true,p_error:null
+            });
+            if(finishError) throw new Error("push_state_update_failed");
             pushSent++;
-          } catch(pushError) {
-            const statusCode=Number((pushError as any)?.statusCode||0);
-            if(statusCode===404 || statusCode===410) {
-              await db.from("sala_push_subscriptions").update({
-                disabled_at:new Date().toISOString(),updated_at:new Date().toISOString()
-              }).eq("device_id",notice.device_id);
-            }
-            await db.from("sala_expiry_notifications").update({
-              status:"failed",attempts:1,
-              last_error:statusCode ? `push_http_${statusCode}` : "push_delivery_failed",
-              updated_at:new Date().toISOString()
-            }).eq("ensayo_id",notice.ensayo_id);
+          } catch(err) {
+            const statusCode=Number((err as any)?.statusCode||0);
+            if(statusCode===404||statusCode===410) await db.from("sala_push_subscriptions")
+              .update({disabled_at:new Date().toISOString(),updated_at:new Date().toISOString()})
+              .eq("device_id",notice.device_id);
+            await db.rpc("sala_finish_expiry_notification",{
+              p_ensayo_id:notice.ensayo_id,p_success:false,
+              p_error:statusCode?`push_http_${statusCode}`:"push_delivery_failed"
+            });
             pushFailed++;
           }
         }
