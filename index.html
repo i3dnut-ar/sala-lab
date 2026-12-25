@@ -3372,7 +3372,21 @@ $('#btnDeleteSession').addEventListener('click', async () => {
   // Service Worker: guarda la app en el teléfono para que abra sin internet
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW no registrado', err));
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(registration => {
+      // Fuerza una consulta de versión al servidor al abrir SALA, también desde la PWA instalada.
+      registration.update().catch(err => console.warn('No se pudo comprobar la actualización del SW', err));
+      // Si hay una versión esperando, la activa solo cuando no hay una grabación en curso.
+      const activateWaiting = () => {
+        if (Rec.state === 'idle' && registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      };
+      activateWaiting();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          registration.update().catch(err => console.warn('No se pudo comprobar la actualización del SW', err));
+          activateWaiting();
+        }
+      });
+    }).catch(err => console.warn('SW no registrado', err));
     // Cuando se instala una versión nueva, recarga UNA vez (nunca en medio de una grabación)
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
