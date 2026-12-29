@@ -18,7 +18,7 @@ export type ProviderPort = {
   delete(sourceId: string): Promise<void>;
 };
 export type PrivateStoragePort = { put(path: string, bytes: Uint8Array, contentType: string): Promise<void>; exists(path: string): Promise<boolean> };
-export type PipelineCheckpoint = { providerSourceId?: string | null; providerTaskId?: string | null; resultPaths?: Partial<Record<ChannelName, string>> };
+export type PipelineCheckpoint = { providerSourceId?: string | null; providerTaskId?: string | null; providerDeleted?: boolean; resultPaths?: Partial<Record<ChannelName, string>> };
 export type PipelineInput = {
   jobId: string; source?: Uint8Array; filename: string; stems: StemName[]; idempotencyKey: string;
   pollIntervalMs?: number; maxPollAttempts?: number; onEvent?: (event: PipelineEvent) => void;
