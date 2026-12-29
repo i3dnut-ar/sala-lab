@@ -14,6 +14,7 @@ on:
       - feature/lab-sala-simulated-adapter
       - feature/lab-lalal-circuit
       - feature/lab-lalal-real-adapters
+      - feature/lab-lalal-integration-orchestrator
       - feature/lab-lalal-leased-worker
     paths:
       - "supabase/functions/sala-separation/**"
