@@ -7,7 +7,7 @@ on:
       - feature/lab-lalal-integration-orchestrator
       - feature/lab-lalal-leased-worker
       - feature/lab-lalal-worker-handler
-      - feature/lab-worker-server-dispatch
+      - feature/lab-worker-server-dispatch\n      - feature/lab-worker-recovery-checkpoints
     paths:
       - "supabase/functions/sala-separation/**"
       - "supabase/functions/sala-separation-worker/**"
