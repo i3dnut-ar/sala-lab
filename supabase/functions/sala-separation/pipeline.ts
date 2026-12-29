@@ -18,7 +18,7 @@ export type ProviderTaskState =
   | { status: "server_error"; detail: string };
 
 export type PipelineState =
-  | "authorized" | "uploading" | "submitted" | "processing"
+  | "authorized" | "uploading" | "uploaded" | "submitted" | "processing"
   | "downloading" | "persisted" | "provider_deleted" | "completed"
   | "failed" | "cleanup_pending";
 
@@ -51,6 +51,7 @@ export type PipelineInput = {
   maxPollAttempts?: number;
   onEvent?: (event: PipelineEvent) => void;
   assertLease?: () => Promise<void>;
+  onCheckpoint?: (checkpoint: { providerSourceId?: string; providerTaskId?: string }) => Promise<void>;
 };
 
 export type PipelineOutput = {
@@ -104,11 +105,14 @@ export async function runSeparationPipeline(
     const uploaded = await provider.upload(input.source, input.filename);
     sourceId = uploaded.sourceId;
     if (!sourceId) throw new Error("provider_upload_missing_source_id");
+    await input.onCheckpoint?.({ providerSourceId: sourceId });
+    emit(input, "uploaded");
 
     emit(input, "submitted");
     await input.assertLease?.();
     const started = await provider.start(sourceId, input.stems, input.idempotencyKey);
     if (!started.taskId) throw new Error("provider_start_missing_task_id");
+    await input.onCheckpoint?.({ providerTaskId: started.taskId });
 
     emit(input, "processing", "task_submitted");
     const maxAttempts = input.maxPollAttempts ?? 60;
