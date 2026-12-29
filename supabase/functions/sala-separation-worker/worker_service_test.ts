@@ -23,10 +23,10 @@ class FakeLease implements SeparationLeasePort {
   busy = false;
   activeToken: string | null = null;
   onUpdate?: (patch: Record<string, unknown>) => void;
-  async claim() {
+  async claim(_jobId: string, token: string) {
     if (this.busy) return null;
-    this.activeToken = "22222222-2222-4222-8222-222222222222";
-    return { id: JOB, lease_token: this.activeToken, lease_expires_at: new Date().toISOString(), lease_attempts: 1 };
+    this.activeToken = token;
+    return { id: JOB, lease_token: token, lease_expires_at: new Date().toISOString(), lease_attempts: 1 };
   }
   async renew(_jobId: string, token: string) { return this.activeToken === token; }
   async release(_jobId: string, token: string) { if (this.activeToken !== token) return false; this.activeToken = null; return true; }
