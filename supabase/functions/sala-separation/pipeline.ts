@@ -50,6 +50,7 @@ export type PipelineInput = {
   pollIntervalMs?: number;
   maxPollAttempts?: number;
   onEvent?: (event: PipelineEvent) => void;
+  assertLease?: () => Promise<void>;
 };
 
 export type PipelineOutput = {
@@ -99,11 +100,13 @@ export async function runSeparationPipeline(
   let persistedPaths: string[] = [];
   try {
     emit(input, "uploading");
+    await input.assertLease?.();
     const uploaded = await provider.upload(input.source, input.filename);
     sourceId = uploaded.sourceId;
     if (!sourceId) throw new Error("provider_upload_missing_source_id");
 
     emit(input, "submitted");
+    await input.assertLease?.();
     const started = await provider.start(sourceId, input.stems, input.idempotencyKey);
     if (!started.taskId) throw new Error("provider_start_missing_task_id");
 
@@ -111,6 +114,7 @@ export async function runSeparationPipeline(
     const maxAttempts = input.maxPollAttempts ?? 60;
     let result: Extract<ProviderTaskState, { status: "success" }> | undefined;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      await input.assertLease?.();
       const state = await provider.check(started.taskId);
       if (state.status === "success") { result = state; break; }
       if (state.status === "error") throw new Error(`provider_task_error:${state.code ?? "unknown"}`);
@@ -128,11 +132,14 @@ export async function runSeparationPipeline(
     const paths: Record<ChannelName, string> = {} as Record<ChannelName, string>;
     for (const channel of ["Voz", "Batería", "Bajo", "Resto"] as ChannelName[]) {
       const track = mapped[channel];
+      await input.assertLease?.();
       const bytes = await provider.download(track.url);
       if (!bytes.length) throw new Error(`empty_download:${channel}`);
       const safeChannel = ({ "Voz": "voz", "Batería": "bateria", "Bajo": "bajo", "Resto": "resto" } as const)[channel];
       const path = `separaciones/${input.jobId}/${safeChannel}.audio`;
+      await input.assertLease?.();
       await storage.put(path, bytes, "application/octet-stream");
+      await input.assertLease?.();
       if (!(await storage.exists(path))) throw new Error(`storage_verification_failed:${channel}`);
       paths[channel] = path;
       persistedPaths.push(path);
@@ -140,6 +147,7 @@ export async function runSeparationPipeline(
 
     emit(input, "persisted");
     // Provider files are deleted only after all four private objects are verified.
+    await input.assertLease?.();
     await provider.delete(sourceId);
     emit(input, "provider_deleted");
     emit(input, "completed");

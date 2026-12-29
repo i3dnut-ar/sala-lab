@@ -18,3 +18,12 @@ Si el worker cae, el lease vence y otro puede reclamar. El orquestador debe cont
 El lease evita concurrencia simultánea, pero no garantiza exactly-once ante un crash entre una llamada externa y la persistencia de su respuesta. No repetir upload/start a ciegas; persistir cada checkpoint y usar idempotencia del proveedor cuando esté disponible.
 
 Migración propuesta en LAB; no aplicada a Supabase. Sin secretos, llamadas a LALAL.AI, consumo de minutos ni despliegue.
+
+## Integración en el worker (29-dic-2026)
+- `runLeasedSeparationWorker` reclama el trabajo antes de ejecutar el pipeline; si el claim devuelve cero filas, retorna `busy` y no toca el proveedor.
+- Cada worker genera un token UUID propio y renueva el lease periódicamente (por defecto cada un tercio de la duración).
+- El pipeline comprueba la propiedad del lease antes de upload, start, polling, descarga, escritura/verificación de Storage y limpieza del proveedor.
+- Si falla una renovación o el token deja de ser válido, el worker detiene los pasos siguientes y libera únicamente con su token en `finally`.
+- Las pruebas cubren exclusión de un segundo worker, claim/release, UUID inválido y pérdida del lease.
+- Límite: una llamada externa que ya estaba en curso no puede deshacerse al perder el lease; el worker bloquea cualquier etapa posterior. El timeout de adaptadores debe permanecer menor que la duración del lease y el heartbeat debe ejecutarse con margen.
+- Esta integración es una entrada de worker aislada; no se conecta al handler público ni se ejecuta automáticamente. La migración sigue sin aplicar y el proveedor real continúa deshabilitado.
