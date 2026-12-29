@@ -1,7 +1,6 @@
 // SALA LAB — scheduled recovery entry point. Server-to-server only.
 import { withSupabase } from "npm:@supabase/server@1";
 import { createRecoveryReaper } from "./recovery_reaper.ts";
-declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 
 function readDefaultSecret(raw: string | undefined): string | null {
   if (!raw) return null;
