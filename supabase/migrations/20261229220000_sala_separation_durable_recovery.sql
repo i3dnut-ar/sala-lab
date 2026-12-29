@@ -87,8 +87,6 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
-declare
-  next_failures integer;
 begin
   if p_job_id is null or p_dispatch_token is null or p_accepted is null then
     raise exception 'invalid_recovery_finish_arguments' using errcode = '22023';
@@ -109,7 +107,8 @@ begin
          recovery_dispatch_expires_at = null,
          updated_at = clock_timestamp()
    where id = p_job_id
-     and recovery_dispatch_token = p_dispatch_token;
+     and recovery_dispatch_token = p_dispatch_token
+     and recovery_dispatch_expires_at > clock_timestamp();
 
   return found;
 end;
