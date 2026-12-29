@@ -6,3 +6,7 @@ verify_jwt = false
 
 [experimental]
 stack = true
+
+[functions.sala-separation-worker]
+# Service-to-service calls authenticate through @supabase/server auth: "secret".
+verify_jwt = false
