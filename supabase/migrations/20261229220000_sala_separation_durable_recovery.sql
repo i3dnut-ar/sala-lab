@@ -57,7 +57,7 @@ begin
   with candidates as (
     select j.id
       from public.sala_separation_jobs j
-     where j.status in ('authorized','uploaded','submitted','processing','downloading','persisted')
+     where j.status in ('authorized','uploaded','submitted','processing','downloading','persisted','provider_deleted')
        and (j.lease_token is null or j.lease_expires_at <= clock_timestamp())
        and (j.recovery_dispatch_token is null or j.recovery_dispatch_expires_at <= clock_timestamp())
        and j.recovery_next_dispatch_at <= clock_timestamp()
