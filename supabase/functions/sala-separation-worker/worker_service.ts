@@ -42,7 +42,7 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
   const result = await runLeasedSeparationWorker({
     jobId, filename, stems: job.requested_stems as ("vocals" | "drum" | "bass")[],
     idempotencyKey: job.idempotency_key, pollIntervalMs: 1_500, maxPollAttempts: 12,
-    checkpoint: { providerSourceId: job.provider_source_id, providerTaskId, providerDeleted: job.status === "provider_deleted", resultPaths: savedPaths },
+    checkpoint: { providerSourceId: job.provider_source_id, providerTaskId, providerDeleted: job.status === "provider_deleted", sourceDurationSeconds: job.source_duration_seconds, resultPaths: savedPaths },
     loadSource: () => deps.storage.downloadSource(job.source_path),
     onLeaseAcquired: async token => { leaseToken = token; },
     onEvent: async event => {
