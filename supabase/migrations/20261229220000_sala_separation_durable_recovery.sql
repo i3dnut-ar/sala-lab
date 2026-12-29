@@ -33,7 +33,7 @@ end $$;
 
 create index if not exists sala_separation_jobs_recovery_due_idx
   on public.sala_separation_jobs (recovery_next_dispatch_at, lease_expires_at, created_at)
-  where status in ('authorized','uploaded','submitted','processing','downloading','persisted')
+  where status in ('authorized','uploaded','submitted','processing','downloading','persisted','provider_deleted')
     and recovery_exhausted_at is null;
 
 create or replace function public.sala_claim_separation_recovery_batch(
