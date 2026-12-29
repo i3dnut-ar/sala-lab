@@ -20,7 +20,7 @@ class FakeLease implements SeparationLeasePort {
 }
 class FakeProvider implements ProviderPort {
   calls: string[] = [];
-  async upload() { this.calls.push("upload"); return { sourceId: "src" }; }
+  async upload(_source: Uint8Array, _filename: string) { this.calls.push("upload"); return { sourceId: "src" }; }
   async start() { this.calls.push("start"); return { taskId: "task" }; }
   async check() { this.calls.push("check"); return { status: "success" as const, durationSeconds: 10, tracks: [
     { type: "stem" as const, label: "vocals", url: "https://media.test/v" },
