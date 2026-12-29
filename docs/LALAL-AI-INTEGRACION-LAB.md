@@ -154,3 +154,29 @@ Los topes técnicos que ya aparecen en código LAB (por ejemplo `MAX_TOPIC_SECON
 - Multistem endpoint y ejemplo de salida: https://www.lalal.ai/api/v1/docs/ (sección Stem Separation / Multistem)
 - Check endpoint: https://www.lalal.ai/api/v1/docs/ (sección Common / Check)
 - Decisiones y restricciones de i3dNut SALA LAB: conversación del 29-12-2026 y documentación existente del repositorio.
+
+
+## 11. Adaptadores reales aislados — 29-dic-2026
+
+Rama: `feature/lab-lalal-real-adapters` · PR Draft #8 (base: `feature/lab-lalal-circuit`).
+
+Archivos añadidos:
+- `lalal_adapter.ts`: implementación HTTP de upload, split multistem, check, descarga y delete explícito.
+- `supabase_storage_adapter.ts`: descarga de origen, escritura sin overwrite y verificación de objeto en el bucket privado.
+- Tests con `fetch` y cliente Storage simulados; sin llamadas reales.
+
+Controles:
+- El adaptador LALAL exige `enabled: true` en su constructor. Sin opt-in explícito falla con `lalal_live_disabled`.
+- La clave sólo viaja en `X-License-Key`; nunca se agrega a URL ni a mensajes de error.
+- Descargas limitadas a HTTPS y subdominios de `lalal.ai`; las redirecciones se vuelven a validar antes de seguir.
+- Storage usa el bucket privado `ensayos-privado`, valida rutas y sube con `upsert: false`.
+- Ningún adaptador se importa desde `index.ts`; el handler activo no cambia.
+
+Verificación de entorno LAB (consulta de sólo lectura, 29-dic-2026):
+- Proyecto Supabase: `i3dnut-sala-lab`, región `sa-east-1`, estado `ACTIVE_HEALTHY`.
+- Bucket `ensayos-privado`: existe y `public=false`.
+- Tabla `sala_separation_jobs`: ya contiene campos de proveedor, idempotencia y rutas de resultado necesarios para la siguiente etapa; no se alteró el esquema.
+
+La especificación OpenAPI actual confirma que multistem admite `vocals`, `drum`, `bass` y el splitter `auto`; para dos o más stems usa actualmente Perseus. El proveedor devuelve un track `back` adicional. Cada stem pedido se cobra por separado según documentación; el residual no se debe asumir como stem adicional facturable sin evidencia del saldo/detalle. Fuentes: [OpenAPI v1.1.0](https://www.lalal.ai/api/v1/openapi.json) y [documentación API](https://www.lalal.ai/api/v1/docs/).
+
+Estado: PR #8 Draft, CI en validación. No se ha conectado el adaptador al handler, no se ha cargado ninguna clave, no se desplegó nada, no se ejecutó upload/split/check/delete contra LALAL.AI, no se consumieron minutos ni se hicieron escrituras reales en Storage.

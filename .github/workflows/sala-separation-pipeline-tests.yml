@@ -1,12 +1,16 @@
-name: SALA LAB — Separation pipeline tests
+name: SALA LAB — Separation adapters tests
 on:
   push:
-    branches: [feature/lab-lalal-circuit]
+    branches:
+      - feature/lab-lalal-circuit
+      - feature/lab-lalal-real-adapters
     paths:
       - "supabase/functions/sala-separation/**"
       - ".github/workflows/sala-separation-pipeline-tests.yml"
   pull_request:
-    branches: [feature/lab-sala-simulated-adapter]
+    branches:
+      - feature/lab-sala-simulated-adapter
+      - feature/lab-lalal-circuit
     paths:
       - "supabase/functions/sala-separation/**"
       - ".github/workflows/sala-separation-pipeline-tests.yml"
@@ -14,7 +18,7 @@ on:
 permissions:
   contents: read
 jobs:
-  pipeline-tests:
+  separation-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -22,5 +26,5 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check --no-lock supabase/functions/sala-separation/pipeline.ts
-      - run: deno test --no-lock supabase/functions/sala-separation/pipeline_test.ts
+      - run: deno check --no-lock supabase/functions/sala-separation/pipeline.ts supabase/functions/sala-separation/lalal_adapter.ts supabase/functions/sala-separation/supabase_storage_adapter.ts
+      - run: deno test --no-lock supabase/functions/sala-separation/pipeline_test.ts supabase/functions/sala-separation/adapters_test.ts supabase/functions/sala-separation/lalal_adapter_test.ts supabase/functions/sala-separation/supabase_storage_adapter_test.ts
