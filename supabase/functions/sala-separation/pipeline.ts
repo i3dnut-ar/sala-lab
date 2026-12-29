@@ -107,8 +107,10 @@ export async function runSeparationPipeline(input: PipelineInput, provider: Prov
       await input.onCheckpoint?.({ providerSourceId: sourceId, providerTaskId: taskId, resultPaths: { ...paths } });
     }
     await emit(input, "persisted");
-    await input.assertLease?.();
-    await provider.delete(sourceId);
+    if (!input.checkpoint?.providerDeleted) {
+      await input.assertLease?.();
+      await provider.delete(sourceId);
+    }
     await emit(input, "provider_deleted");
     await emit(input, "completed");
     return { status: "completed", sourceId, taskId, channels: paths, sourceDurationSeconds: result.durationSeconds };
