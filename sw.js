@@ -1,5 +1,5 @@
 /* =========================================================
-   i3dNut SALA LAB — Service Worker i3dnut-sala-lab-v16
+   i3dNut SALA LAB — Service Worker i3dnut-sala-lab-v18
    - La app se guarda en el teléfono: abre sin señal (Modo Avión).
    - Supabase (subidas, links, audios en la nube, pagos con Mercado Pago): SIEMPRE por la red
      (NetworkOnly). Nunca se guarda en caché ni bloquea el modo offline.
@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-lab-v17';
+const CACHE = 'i3dnut-sala-lab-v18';
 const ASSETS = [
   './',
   './index.html',
@@ -71,7 +71,7 @@ self.addEventListener('fetch', (event) => {
           if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
           return res;
         })
-        .catch(() => caches.match(key))
+        .catch(async () => (await caches.match(key)) || new Response("Recurso no disponible sin conexión.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }))
     );
     return;
   }
@@ -90,7 +90,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((c) => c.put(cacheKey, copy));
         }
         return res;
-      }).catch(() => caches.match(cacheKey))
+      }).catch(async () => (await caches.match(cacheKey)) || (await caches.match(new URL("./index.html", self.registration.scope).href)) || new Response("No se pudo cargar SALA. Comprobá tu conexión e intentá nuevamente.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }))
     );
     return;
   }
