@@ -15,7 +15,7 @@ Deno.test("Supabase Storage adapter: descarga, carga y verifica objetos privados
           async download(path: string) {
             calls.push("download:" + path);
             const bytes = objects.get(path);
-            return { data: bytes ? new Blob([bytes]) : null, error: bytes ? null : { message: "missing" } };
+            return { data: bytes ? new Blob([Uint8Array.from(bytes).buffer]) : null, error: bytes ? null : { message: "missing" } };
           },
           async upload(path: string, body: Uint8Array, options: { upsert: boolean }) {
             calls.push("upload:" + path);
