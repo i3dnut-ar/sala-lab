@@ -21,13 +21,20 @@ class FakeDb {
 }
 class FakeLease implements SeparationLeasePort {
   busy = false;
-  async claim() { return this.busy ? null : { id: JOB, lease_token: "22222222-2222-4222-8222-222222222222", lease_expires_at: new Date().toISOString(), lease_attempts: 1 }; }
-  async renew() { return true; }
-  async release() { return true; }
+  activeToken: string | null = null;
+  async claim() {
+    if (this.busy) return null;
+    this.activeToken = "22222222-2222-4222-8222-222222222222";
+    return { id: JOB, lease_token: this.activeToken, lease_expires_at: new Date().toISOString(), lease_attempts: 1 };
+  }
+  async renew(_jobId: string, token: string) { return this.activeToken === token; }
+  async release(_jobId: string, token: string) { if (this.activeToken !== token) return false; this.activeToken = null; return true; }
+  async updateJob(_jobId: string, token: string, _patch: Record<string, unknown>) { return this.activeToken === token; }
 }
 class FakeProvider implements ProviderPort {
   calls: string[] = [];
-  async upload() { this.calls.push("upload"); return { sourceId: "source-1" }; }
+  onUpload?: () => void;
+  async upload() { this.calls.push("upload"); this.onUpload?.(); return { sourceId: "source-1" }; }
   async start() { this.calls.push("start"); return { taskId: "task-1" }; }
   async check() { return { status: "success" as const, durationSeconds: 20, tracks: [
     { type: "stem" as const, label: "vocals", url: "https://media.test/v" },
@@ -40,13 +47,17 @@ class FakeProvider implements ProviderPort {
 }
 class FakeStorage implements PrivateStoragePort {
   objects = new Set<string>();
-  async downloadSource() { return new Uint8Array([1,2,3]); }
+  downloads = 0;
+  beforeDownload?: () => void;
+  async downloadSource() { this.downloads++; this.beforeDownload?.(); return new Uint8Array([1,2,3]); }
   async put(path: string) { this.objects.add(path); }
   async exists(path: string) { return this.objects.has(path); }
 }
 Deno.test("internal job runner persists provider checkpoints and final result paths", async () => {
   const db = new FakeDb(), provider = new FakeProvider(), storage = new FakeStorage();
-  const result = await runSeparationJob(db as never, JOB, { lease: new FakeLease(), provider, storage: storage as FakeStorage & { downloadSource(path: string): Promise<Uint8Array> }, now: () => "2026-12-29T00:00:00.000Z" });
+  const lease = new FakeLease();
+  storage.beforeDownload = () => assert(lease.activeToken !== null, "source must be read only after lease acquisition");
+  const result = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as FakeStorage & { downloadSource(path: string): Promise<Uint8Array> }, now: () => "2026-12-29T00:00:00.000Z" });
   assert(result.status === "completed", "job should complete");
   assert(db.row.provider_source_id === "source-1", "source id checkpoint persisted");
   assert(Array.isArray(db.row.provider_task_ids) && db.row.provider_task_ids[0] === "task-1", "task id checkpoint persisted");
@@ -66,4 +77,23 @@ Deno.test("internal job runner validates job UUID before database access", async
   let rejected = false;
   try { await runSeparationJob(new FakeDb() as never, "not-a-uuid", { lease: new FakeLease(), provider: new FakeProvider(), storage: new FakeStorage() as never }); } catch { rejected = true; }
   assert(rejected, "invalid job id rejected");
+});
+
+Deno.test("internal job runner does not download source when another worker owns the lease", async () => {
+  const db = new FakeDb(), lease = new FakeLease(), provider = new FakeProvider(), storage = new FakeStorage();
+  lease.busy = true;
+  const result = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never });
+  assert(result.status === "busy", "competing worker returns busy");
+  assert(storage.downloads === 0 && provider.calls.length === 0, "no source read or provider calls without lease");
+});
+
+Deno.test("stale worker cannot persist a checkpoint after lease ownership changes", async () => {
+  const db = new FakeDb(), lease = new FakeLease(), provider = new FakeProvider(), storage = new FakeStorage();
+  provider.onUpload = () => { lease.activeToken = "33333333-3333-4333-8333-333333333333"; };
+  let rejected = false;
+  try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
+  catch (error) { rejected = error instanceof Error && error.message === "separation_lease_lost"; }
+  assert(rejected, "stale checkpoint must fail closed");
+  assert(db.row.provider_source_id === null, "stale worker must not overwrite provider checkpoint");
+  assert(!db.updates.some(update => update.status === "failed"), "stale worker must not mark replacement worker's job failed");
 });
