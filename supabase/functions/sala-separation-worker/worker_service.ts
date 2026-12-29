@@ -66,10 +66,6 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
     },
   }, deps.lease, deps.provider, deps.storage);
   if (result.status === "busy") return result;
-  if (result.status === "pending") {
-    if (!leaseToken) throw new Error("separation_lease_not_acquired");
-    await fencedUpdate(leaseToken, { status: "processing" });
-    return result;
-  }
+  if (result.status === "pending") return result;
   return { status: "completed" as const, jobId, channels: result.output.channels };
 }
