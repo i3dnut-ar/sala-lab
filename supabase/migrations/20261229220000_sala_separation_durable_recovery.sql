@@ -47,7 +47,7 @@ returns setof public.sala_separation_jobs
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 begin
   if p_job_id is null or p_lease_token is null then
     raise exception 'invalid_lease_arguments' using errcode = '22023';
@@ -67,7 +67,7 @@ begin
      and (job.lease_token is null or job.lease_expires_at <= clock_timestamp() or job.lease_token = p_lease_token)
   returning job.*;
 end;
-$;
+$$;
 
 revoke all on function public.sala_claim_separation_job(uuid,uuid,integer) from public, anon, authenticated;
 grant execute on function public.sala_claim_separation_job(uuid,uuid,integer) to service_role;
