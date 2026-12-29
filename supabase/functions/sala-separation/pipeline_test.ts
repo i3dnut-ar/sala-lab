@@ -135,6 +135,7 @@ Deno.test("reanuda después de provider_deleted sin repetir el cleanup externo",
       providerSourceId: "already-cleaned-source",
       providerTaskId: "already-finished-task",
       providerDeleted: true,
+      sourceDurationSeconds: 12,
       resultPaths: {
         "Voz": "separaciones/job-123/voz.audio",
         "Batería": "separaciones/job-123/bateria.audio",
