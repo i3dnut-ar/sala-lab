@@ -21,7 +21,7 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) throw new Error("invalid_job_id");
   const { data: job, error } = await db.from("sala_separation_jobs").select("id,status,source_bucket,source_path,source_duration_seconds,requested_stems,idempotency_key,provider_source_id,provider_task_ids,result_paths").eq("id", jobId).maybeSingle();
   if (error || !job) throw new Error("separation_job_not_found");
-  const resumable = new Set(["authorized", "uploaded", "submitted", "processing", "downloading", "persisted", "provider_deleted", "failed"]);
+  const resumable = new Set(["authorized", "uploaded", "submitted", "processing", "downloading", "persisted", "provider_deleted"]);
   if (!resumable.has(job.status) || job.source_bucket !== "ensayos-privado") throw new Error("separation_job_not_resumable");
   if (!Array.isArray(job.requested_stems) || job.requested_stems.length !== 3 || !["vocals", "drum", "bass"].every(stem => job.requested_stems.includes(stem))) throw new Error("separation_job_stems_invalid");
   const providerTaskId = Array.isArray(job.provider_task_ids) && typeof job.provider_task_ids[0] === "string" ? job.provider_task_ids[0] : undefined;
