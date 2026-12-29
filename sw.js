@@ -53,7 +53,7 @@ self.addEventListener('fetch', (event) => {
       const response = await fetch(request);
       if (response && response.ok) {
         const copy = response.clone();
-        event.waitUntil(cache.put(request, copy).catch(() => undefined));
+        await cache.put(request, copy).catch(() => undefined);
       }
       if (response instanceof Response) return response;
       throw new Error('La red no devolvió una respuesta válida');
