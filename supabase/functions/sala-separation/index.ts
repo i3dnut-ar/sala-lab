@@ -1,0 +1,119 @@
+// i3dNut SALA PRO — autorización y registro de trabajos de separación.
+// LAB only. Este primer corte NO llama a LALAL.AI ni consume minutos.
+import { withSupabase } from "npm:@supabase/server@1";
+const BUCKET = "ensayos-privado";
+const DEFAULT_STEMS = ["vocals", "drum", "bass"];
+const MAX_TOPIC_SECONDS = 9 * 60;
+const isAllowedOrigin = (origin: string | null) =>
+  !origin || origin === "https://i3dnut-ar.github.io" ||
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+const cors = (origin: string | null) => ({
+  ...(origin && isAllowedOrigin(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin",
+});
+const reply = (status: number, body: Record<string, unknown>, origin: string | null) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" } });
+const fail = (status: number, error: string, origin: string | null) => reply(status, { error }, origin);
+const validDevice = (v: unknown): v is string => typeof v === "string" && /^cel-[A-Za-z0-9]{20}$/.test(v);
+const validToken = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
+const validEnsayoId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9]{16}$/.test(v);
+const validUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+async function authenticateCreator(db: any, ensayoId: string, deviceId: string, deviceToken: string) {
+  const tokenHash = await sha256Hex(deviceToken);
+  const { data: registered, error: credentialError } = await db.from("sala_push_devices")
+    .select("device_id").eq("device_id", deviceId).eq("token_hash", tokenHash).maybeSingle();
+  if (credentialError || !registered) return { ok: false as const, reason: "device_unauthorized" };
+  const { data: ensayo, error: ensayoError } = await db.from("ensayos")
+    .select("id, owner_device_id, codigo_pro, expira, temas").eq("id", ensayoId).maybeSingle();
+  if (ensayoError || !ensayo) return { ok: false as const, reason: "ensayo_not_found" };
+  if (ensayo.owner_device_id !== deviceId) return { ok: false as const, reason: "creator_device_required" };
+  if (!ensayo.codigo_pro) return { ok: false as const, reason: "pro_required" };
+  const { data: proCode, error: proError } = await db.from("codigos_pro")
+    .select("codigo, activo, vencimiento, dispositivos").eq("codigo", ensayo.codigo_pro).maybeSingle();
+  if (proError || !proCode || proCode.activo !== true ||
+      (proCode.vencimiento && proCode.vencimiento < new Date().toISOString().slice(0, 10)) ||
+      !Array.isArray(proCode.dispositivos) || !proCode.dispositivos.includes(deviceId)) {
+    return { ok: false as const, reason: "pro_inactive" };
+  }
+  if (ensayo.expira && new Date(ensayo.expira).getTime() <= Date.now()) return { ok: false as const, reason: "ensayo_expired" };
+  return { ok: true as const, ensayo };
+}
+function findTopic(temas: unknown, path: string) {
+  if (!Array.isArray(temas)) return null;
+  return temas.find((topic: any) => topic && topic.storage_bucket === BUCKET && topic.storage_path === path) || null;
+}
+Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, ctx) => {
+  const origin = req.headers.get("origin");
+  if (req.method === "OPTIONS") {
+    if (origin && !isAllowedOrigin(origin)) return new Response(null, { status: 403 });
+    return new Response("ok", { headers: cors(origin) });
+  }
+  if (req.method !== "POST") return fail(405, "method_not_allowed", origin);
+  if (origin && !isAllowedOrigin(origin)) return fail(403, "origin_not_allowed", origin);
+  const db = ctx.supabaseAdmin;
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return fail(400, "invalid_json", origin); }
+  try {
+    const action = body.action, ensayoId = body.ensayo_id, deviceId = body.device_id, deviceToken = body.device_token;
+    if (!validEnsayoId(ensayoId) || !validDevice(deviceId) || !validToken(deviceToken)) return fail(400, "invalid_device_credentials", origin);
+    const auth = await authenticateCreator(db, ensayoId, deviceId, deviceToken);
+    if (!auth.ok) {
+      const status = auth.reason === "ensayo_not_found" ? 404 :
+        auth.reason === "creator_device_required" || auth.reason === "device_unauthorized" ? 403 :
+        auth.reason === "ensayo_expired" ? 410 : 403;
+      return fail(status, auth.reason, origin);
+    }
+    if (action === "create") {
+      const sourcePath = body.source_path, idempotencyKey = body.idempotency_key;
+      if (typeof sourcePath !== "string" || sourcePath.length > 300 || sourcePath.includes("..") || !validUuid(idempotencyKey)) return fail(400, "invalid_job_request", origin);
+      const topic = findTopic(auth.ensayo.temas, sourcePath);
+      if (!topic) return fail(404, "source_not_in_ensayo", origin);
+      const start = Number(topic.inicio), end = Number(topic.fin), duration = end - start;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || duration <= 0 || duration > MAX_TOPIC_SECONDS + 3) return fail(422, "source_duration_invalid", origin);
+      const selectFields = "id, ensayo_id, source_path, source_duration_seconds, requested_stems, status, estimated_api_minutes, created_at";
+      const { data: existing, error: existingError } = await db.from("sala_separation_jobs").select(selectFields)
+        .eq("owner_device_id", deviceId).eq("idempotency_key", idempotencyKey).maybeSingle();
+      if (existingError) return fail(500, "job_lookup_failed", origin);
+      if (existing) {
+        if (existing.ensayo_id !== ensayoId || existing.source_path !== sourcePath) return fail(409, "idempotency_key_conflict", origin);
+        return reply(200, { ok: true, job: existing, reused: true, provider_called: false, minutes_charged: 0 }, origin);
+      }
+      const estimatedMinutes = Math.round(duration * DEFAULT_STEMS.length * 1000) / 1000;
+      const { data: job, error: insertError } = await db.from("sala_separation_jobs").insert({
+        ensayo_id: ensayoId, owner_device_id: deviceId, idempotency_key: idempotencyKey,
+        source_bucket: BUCKET, source_path: sourcePath, source_duration_seconds: duration,
+        requested_stems: DEFAULT_STEMS, provider: "lalal_ai", status: "authorized",
+        estimated_api_minutes: estimatedMinutes,
+      }).select(selectFields).single();
+      if (insertError) {
+        if (insertError.code === "23505") {
+          const { data: raced } = await db.from("sala_separation_jobs").select(selectFields)
+            .eq("owner_device_id", deviceId).eq("idempotency_key", idempotencyKey).maybeSingle();
+          if (raced && raced.ensayo_id === ensayoId && raced.source_path === sourcePath) return reply(200, { ok: true, job: raced, reused: true, provider_called: false, minutes_charged: 0 }, origin);
+          return fail(409, "idempotency_key_conflict", origin);
+        }
+        return fail(500, "job_create_failed", origin);
+      }
+      return reply(201, { ok: true, job, reused: false, provider_called: false, minutes_charged: 0 }, origin);
+    }
+    if (action === "status") {
+      const jobId = body.job_id;
+      if (!validUuid(jobId)) return fail(400, "invalid_job_id", origin);
+      const { data: job, error } = await db.from("sala_separation_jobs")
+        .select("id, ensayo_id, source_path, source_duration_seconds, requested_stems, status, estimated_api_minutes, actual_api_minutes, error_code, created_at, updated_at, completed_at")
+        .eq("id", jobId).eq("owner_device_id", deviceId).maybeSingle();
+      if (error) return fail(500, "job_status_unavailable", origin);
+      if (!job) return fail(404, "job_not_found", origin);
+      return reply(200, { ok: true, job, provider_called: false, minutes_charged: 0 }, origin);
+    }
+    return fail(400, "unsupported_action", origin);
+  } catch (error) {
+    console.error("sala-separation failure", error instanceof Error ? error.message : "unknown");
+    return fail(500, "internal_error", origin);
+  }
+}));
