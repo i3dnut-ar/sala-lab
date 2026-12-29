@@ -46,7 +46,7 @@ create or replace function public.sala_claim_separation_job(
 returns setof public.sala_separation_jobs
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 begin
   if p_job_id is null or p_lease_token is null then
@@ -79,7 +79,7 @@ create or replace function public.sala_claim_separation_recovery_batch(
 returns table(job_id uuid, dispatch_token uuid)
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 begin
   if p_batch_size < 1 or p_batch_size > 50 then
@@ -121,7 +121,7 @@ create or replace function public.sala_finish_separation_recovery_dispatch(
 returns boolean
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 begin
   if p_job_id is null or p_dispatch_token is null or p_accepted is null then
