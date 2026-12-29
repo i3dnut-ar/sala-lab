@@ -36,6 +36,42 @@ create index if not exists sala_separation_jobs_recovery_due_idx
   where status in ('authorized','uploaded','submitted','processing','downloading','persisted','provider_deleted')
     and recovery_exhausted_at is null;
 
+-- Include every persisted, resumable state in the atomic worker lease claim.
+-- The previous version omitted 'uploaded', which could strand a job after upload.
+create or replace function public.sala_claim_separation_job(
+  p_job_id uuid,
+  p_lease_token uuid,
+  p_lease_seconds integer default 120
+)
+returns setof public.sala_separation_jobs
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+begin
+  if p_job_id is null or p_lease_token is null then
+    raise exception 'invalid_lease_arguments' using errcode = '22023';
+  end if;
+  if p_lease_seconds < 15 or p_lease_seconds > 900 then
+    raise exception 'lease_seconds_out_of_range' using errcode = '22023';
+  end if;
+
+  return query
+  update public.sala_separation_jobs as job
+     set lease_token = p_lease_token,
+         lease_expires_at = clock_timestamp() + make_interval(secs => p_lease_seconds),
+         lease_attempts = job.lease_attempts + case when job.lease_token is distinct from p_lease_token then 1 else 0 end,
+         updated_at = clock_timestamp()
+   where job.id = p_job_id
+     and job.status in ('authorized','uploaded','submitted','processing','downloading','persisted','provider_deleted')
+     and (job.lease_token is null or job.lease_expires_at <= clock_timestamp() or job.lease_token = p_lease_token)
+  returning job.*;
+end;
+$;
+
+revoke all on function public.sala_claim_separation_job(uuid,uuid,integer) from public, anon, authenticated;
+grant execute on function public.sala_claim_separation_job(uuid,uuid,integer) to service_role;
+
 create or replace function public.sala_claim_separation_recovery_batch(
   p_batch_size integer default 10,
   p_dispatch_lease_seconds integer default 90
