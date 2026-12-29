@@ -39,9 +39,13 @@ class FakeLease implements SeparationLeasePort {
 class FakeProvider implements ProviderPort {
   calls: string[] = [];
   onUpload?: () => void;
+  pending = false;
   async upload() { this.calls.push("upload"); this.onUpload?.(); return { sourceId: "source-1" }; }
   async start() { this.calls.push("start"); return { taskId: "task-1" }; }
-  async check() { return { status: "success" as const, durationSeconds: 20, tracks: [
+  async check() {
+    this.calls.push("check");
+    if (this.pending) return { status: "progress" as const, progress: 42 };
+    return { status: "success" as const, durationSeconds: 20, tracks: [
     { type: "stem" as const, label: "vocals", url: "https://media.test/v" },
     { type: "stem" as const, label: "drum", url: "https://media.test/d" },
     { type: "stem" as const, label: "bass", url: "https://media.test/b" },
@@ -72,12 +76,20 @@ Deno.test("internal job runner persists provider checkpoints and final result pa
   assert(states.join(",") === "uploaded,submitted,processing,downloading,persisted,provider_deleted,completed", "state checkpoints must be awaited and ordered");
   assert(provider.calls.includes("delete"), "provider cleanup follows verified persistence");
 });
-Deno.test("internal job runner rejects a partially processed job instead of duplicating provider work", async () => {
-  const db = new FakeDb(); db.row.provider_source_id = "existing-source";
+Deno.test("internal job runner resumes from saved provider IDs instead of rejecting partial work", async () => {
+  const db = new FakeDb();
+  db.row.status = "processing";
+  db.row.provider_source_id = "existing-source";
+  db.row.provider_task_ids = ["existing-task"];
   const provider = new FakeProvider();
-  let rejected = false;
-  try { await runSeparationJob(db as never, JOB, { lease: new FakeLease(), provider, storage: new FakeStorage() as never }); } catch (e) { rejected = e instanceof Error && e.message === "separation_job_recovery_required"; }
-  assert(rejected && provider.calls.length === 0, "must not repeat upload/start");
+  const storage = new FakeStorage();
+  const lease = new FakeLease();
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
+  const result = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never });
+  assert(result.status === "completed", "checkpointed job should resume");
+  assert(!provider.calls.includes("upload") && !provider.calls.includes("start"), "resume must not duplicate upload/start");
+  assert(storage.downloads === 0, "source audio is unnecessary after provider upload");
+  assert(db.row.status === "completed", "resumed job should complete");
 });
 Deno.test("internal job runner validates job UUID before database access", async () => {
   let rejected = false;
@@ -103,4 +115,19 @@ Deno.test("stale worker cannot persist a checkpoint after lease ownership change
   assert(rejected, "stale checkpoint must fail closed");
   assert(db.row.provider_source_id === null, "stale worker must not overwrite provider checkpoint");
   assert(!db.updates.some(update => update.status === "failed"), "stale worker must not mark replacement worker's job failed");
+});
+
+Deno.test("un trabajo pendiente libera lease y continúa desde checkpoints en la siguiente ejecución", async () => {
+  const db = new FakeDb(), provider = new FakeProvider(), storage = new FakeStorage(), lease = new FakeLease();
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
+  provider.pending = true;
+  const first = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never });
+  assert(first.status === "pending" && db.row.status === "processing", "pending slice must remain recoverable");
+  assert(lease.activeToken === null, "lease must be released between slices");
+  assert(db.row.provider_source_id === "source-1" && db.row.provider_task_ids instanceof Array, "provider checkpoints must persist");
+  provider.pending = false;
+  const second = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never });
+  assert(second.status === "completed", "second slice should finish");
+  assert(provider.calls.filter(call => call === "upload").length === 1 && provider.calls.filter(call => call === "start").length === 1, "resume must not repeat upload or submit");
+  assert(storage.downloads === 1, "source should only be read in the first slice");
 });
