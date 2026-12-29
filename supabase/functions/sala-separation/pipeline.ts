@@ -68,8 +68,8 @@ const CHANNEL_BY_STEM: Record<StemName, ChannelName> = {
   bass: "Bajo",
 };
 
-function emit(input: PipelineInput, state: PipelineState, detail?: string, progress?: number) {
-  input.onEvent?.({ state, ...(detail ? { detail } : {}), ...(progress !== undefined ? { progress } : {}) });
+async function emit(input: PipelineInput, state: PipelineState, detail?: string, progress?: number) {
+  await input.onEvent?.({ state, ...(detail ? { detail } : {}), ...(progress !== undefined ? { progress } : {}) });
 }
 
 function validateInput(input: PipelineInput) {
@@ -100,21 +100,21 @@ export async function runSeparationPipeline(
   let sourceId: string | undefined;
   let persistedPaths: string[] = [];
   try {
-    emit(input, "uploading");
+    await emit(input, "uploading");
     await input.assertLease?.();
     const uploaded = await provider.upload(input.source, input.filename);
     sourceId = uploaded.sourceId;
     if (!sourceId) throw new Error("provider_upload_missing_source_id");
     await input.onCheckpoint?.({ providerSourceId: sourceId });
-    emit(input, "uploaded");
+    await emit(input, "uploaded");
 
-    emit(input, "submitted");
+    await emit(input, "submitted");
     await input.assertLease?.();
     const started = await provider.start(sourceId, input.stems, input.idempotencyKey);
     if (!started.taskId) throw new Error("provider_start_missing_task_id");
     await input.onCheckpoint?.({ providerTaskId: started.taskId });
 
-    emit(input, "processing", "task_submitted");
+    await emit(input, "processing", "task_submitted");
     const maxAttempts = input.maxPollAttempts ?? 60;
     let result: Extract<ProviderTaskState, { status: "success" }> | undefined;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -124,7 +124,7 @@ export async function runSeparationPipeline(
       if (state.status === "error") throw new Error(`provider_task_error:${state.code ?? "unknown"}`);
       if (state.status === "cancelled") throw new Error("provider_task_cancelled");
       if (state.status === "server_error") throw new Error("provider_server_error");
-      emit(input, "processing", undefined, state.progress);
+      await emit(input, "processing", undefined, state.progress);
       if (attempt + 1 < maxAttempts && (input.pollIntervalMs ?? 0) > 0) {
         await new Promise(resolve => setTimeout(resolve, input.pollIntervalMs));
       }
@@ -132,7 +132,7 @@ export async function runSeparationPipeline(
     if (!result) throw new Error("provider_poll_timeout");
 
     const mapped = mapTracks(result.tracks, input.stems);
-    emit(input, "downloading");
+    await emit(input, "downloading");
     const paths: Record<ChannelName, string> = {} as Record<ChannelName, string>;
     for (const channel of ["Voz", "Batería", "Bajo", "Resto"] as ChannelName[]) {
       const track = mapped[channel];
@@ -149,12 +149,12 @@ export async function runSeparationPipeline(
       persistedPaths.push(path);
     }
 
-    emit(input, "persisted");
+    await emit(input, "persisted");
     // Provider files are deleted only after all four private objects are verified.
     await input.assertLease?.();
     await provider.delete(sourceId);
-    emit(input, "provider_deleted");
-    emit(input, "completed");
+    await emit(input, "provider_deleted");
+    await emit(input, "completed");
     return {
       status: "completed",
       sourceId,
@@ -165,7 +165,7 @@ export async function runSeparationPipeline(
   } catch (error) {
     // Deliberately do not delete provider data on failure: it may be needed to retry
     // an incomplete download or storage write. Cleanup is a separate safe operation.
-    emit(input, "failed", error instanceof Error ? error.message : "unknown_error");
+    await emit(input, "failed", error instanceof Error ? error.message : "unknown_error");
     throw error;
   }
 }
