@@ -37,7 +37,7 @@ begin
    where id = p_job_id
      and lease_token = p_lease_token
      and lease_expires_at > clock_timestamp()
-     and status not in ('completed','failed','provider_deleted');
+     and status not in ('completed','failed');
 
   return found;
 end;
