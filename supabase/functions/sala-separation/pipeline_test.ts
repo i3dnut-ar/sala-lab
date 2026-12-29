@@ -32,7 +32,7 @@ class FakeProvider implements ProviderPort {
   }
   async download(url: string) {
     this.calls.push("download");
-    if (url.endsWith(this.failDownloadAt)) throw new Error("download_failed");
+    if (this.failDownloadAt && url.endsWith(this.failDownloadAt)) throw new Error("download_failed");
     return new Uint8Array([1, 2, 3, 4]);
   }
   async delete(_sourceId: string) {
