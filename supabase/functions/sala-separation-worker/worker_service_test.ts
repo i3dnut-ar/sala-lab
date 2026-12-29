@@ -10,7 +10,7 @@ const job = {
 };
 function assert(value: unknown, message: string): asserts value { if (!value) throw new Error(message); }
 class FakeDb {
-  row = structuredClone(job);
+  row: { id: string; status: string; source_bucket: string; source_path: string; source_duration_seconds: number; requested_stems: string[]; idempotency_key: string; provider_source_id: string | null; provider_task_ids: unknown; result_paths: Record<string, string> } = structuredClone(job);
   updates: Record<string, unknown>[] = [];
   from() {
     return {
