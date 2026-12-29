@@ -44,7 +44,7 @@ class FakeStorage implements PrivateStoragePort {
   objects = new Map<string, Uint8Array>();
   failPutAt = "";
   async put(path: string, bytes: Uint8Array) {
-    if (path.endsWith(this.failPutAt)) throw new Error("storage_write_failed");
+    if (this.failPutAt && path.endsWith(this.failPutAt)) throw new Error("storage_write_failed");
     this.objects.set(path, bytes);
   }
   async exists(path: string) { return this.objects.has(path); }
