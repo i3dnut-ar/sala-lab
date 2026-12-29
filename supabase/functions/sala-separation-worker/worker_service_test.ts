@@ -22,6 +22,7 @@ class FakeDb {
 class FakeLease implements SeparationLeasePort {
   busy = false;
   activeToken: string | null = null;
+  onUpdate?: (patch: Record<string, unknown>) => void;
   async claim() {
     if (this.busy) return null;
     this.activeToken = "22222222-2222-4222-8222-222222222222";
@@ -29,7 +30,11 @@ class FakeLease implements SeparationLeasePort {
   }
   async renew(_jobId: string, token: string) { return this.activeToken === token; }
   async release(_jobId: string, token: string) { if (this.activeToken !== token) return false; this.activeToken = null; return true; }
-  async updateJob(_jobId: string, token: string, _patch: Record<string, unknown>) { return this.activeToken === token; }
+  async updateJob(_jobId: string, token: string, patch: Record<string, unknown>) {
+    if (this.activeToken !== token) return false;
+    this.onUpdate?.(patch);
+    return true;
+  }
 }
 class FakeProvider implements ProviderPort {
   calls: string[] = [];
@@ -56,6 +61,7 @@ class FakeStorage implements PrivateStoragePort {
 Deno.test("internal job runner persists provider checkpoints and final result paths", async () => {
   const db = new FakeDb(), provider = new FakeProvider(), storage = new FakeStorage();
   const lease = new FakeLease();
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
   storage.beforeDownload = () => assert(lease.activeToken !== null, "source must be read only after lease acquisition");
   const result = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as FakeStorage & { downloadSource(path: string): Promise<Uint8Array> }, now: () => "2026-12-29T00:00:00.000Z" });
   assert(result.status === "completed", "job should complete");
@@ -89,6 +95,7 @@ Deno.test("internal job runner does not download source when another worker owns
 
 Deno.test("stale worker cannot persist a checkpoint after lease ownership changes", async () => {
   const db = new FakeDb(), lease = new FakeLease(), provider = new FakeProvider(), storage = new FakeStorage();
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
   provider.onUpload = () => { lease.activeToken = "33333333-3333-4333-8333-333333333333"; };
   let rejected = false;
   try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
