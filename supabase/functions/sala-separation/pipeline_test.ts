@@ -120,3 +120,29 @@ Deno.test("reanuda desde source/task y conserva pistas ya persistidas", async ()
   assert(provider.calls.filter(call => call === "download").length === 3, "only missing channels should download");
   assert(result.channels["Voz"] === saved, "existing verified channel should be retained");
 });
+
+
+Deno.test("reanuda después de provider_deleted sin repetir el cleanup externo", async () => {
+  const provider = new FakeProvider();
+  const storage = new FakeStorage();
+  for (const channel of ["voz", "bateria", "bajo", "resto"]) {
+    storage.objects.set(`separaciones/job-123/${channel}.audio`, new Uint8Array([1]));
+  }
+  const result = await runSeparationPipeline({
+    ...input,
+    source: undefined,
+    checkpoint: {
+      providerSourceId: "already-cleaned-source",
+      providerTaskId: "already-finished-task",
+      providerDeleted: true,
+      resultPaths: {
+        "Voz": "separaciones/job-123/voz.audio",
+        "Batería": "separaciones/job-123/bateria.audio",
+        "Bajo": "separaciones/job-123/bajo.audio",
+        "Resto": "separaciones/job-123/resto.audio",
+      },
+    },
+  }, provider, storage);
+  assert(result.status === "completed", "recovery should finish the job");
+  assert(!provider.calls.includes("delete"), "confirmed provider cleanup must not be repeated");
+});
