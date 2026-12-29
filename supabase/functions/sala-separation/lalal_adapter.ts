@@ -85,7 +85,7 @@ export class LalalApiAdapter implements ProviderPort {
         "Content-Type": "application/octet-stream",
         "Content-Disposition": `attachment; filename="${safeFilename(filename)}"`,
       },
-      body: source,
+      body: (() => { const body = new ArrayBuffer(source.byteLength); new Uint8Array(body).set(source); return body; })(),
     });
     const body = await response.json() as UploadResponse;
     return { sourceId: requiredString(body.id, "lalal_upload_missing_id") };
