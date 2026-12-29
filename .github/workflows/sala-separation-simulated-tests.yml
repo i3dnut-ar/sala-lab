@@ -1,0 +1,35 @@
+name: SALA LAB — Simulated separation adapter tests
+
+on:
+  pull_request:
+    branches:
+      - feature/lab-sala-pro-separation-backend
+    paths:
+      - "supabase/functions/sala-separation/**"
+      - ".github/workflows/sala-separation-simulated-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulated-separation-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Check adapter types
+        run: deno check --no-lock supabase/functions/sala-separation/adapters.ts
+
+      - name: Check formatting
+        run: deno fmt --check supabase/functions/sala-separation/adapters.ts supabase/functions/sala-separation/adapters_test.ts
+
+      - name: Run simulated adapter tests
+        run: deno test --no-check --no-lock supabase/functions/sala-separation/adapters_test.ts
