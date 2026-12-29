@@ -1,6 +1,7 @@
 // Pure HTTP gate for the internal SALA worker; kept separate for deterministic tests.
 export type WorkerHandlerDependencies = {
   getEnv(name: string): string | undefined;
+  isTrustedService: () => boolean;
   run(jobId: string): Promise<{ status: "busy" } | { status: "completed"; [key: string]: unknown }>;
 };
 
@@ -10,23 +11,12 @@ const json = (status: number, body: Record<string, unknown>) =>
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
-function equalSecret(a: string, b: string) {
-  const left = new TextEncoder().encode(a);
-  const right = new TextEncoder().encode(b);
-  if (left.length !== right.length) return false;
-  let diff = 0;
-  for (let i = 0; i < left.length; i++) diff |= left[i] ^ right[i];
-  return diff === 0;
-}
-
 export function createWorkerRequestHandler(deps: WorkerHandlerDependencies) {
   return async (req: Request): Promise<Response> => {
     if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
     if (req.headers.has("origin")) return json(403, { error: "browser_origin_not_allowed" });
 
-    const serviceKey = deps.getEnv("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const authorization = req.headers.get("authorization") ?? "";
-    if (!serviceKey || !equalSecret(authorization, `Bearer ${serviceKey}`)) {
+    if (!deps.isTrustedService()) {
       return json(403, { error: "service_role_required" });
     }
 
