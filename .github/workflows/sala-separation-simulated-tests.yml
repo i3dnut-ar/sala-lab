@@ -1,6 +1,12 @@
 name: SALA LAB — Simulated separation adapter tests
 
 on:
+  push:
+    branches:
+      - feature/lab-sala-simulated-adapter
+    paths:
+      - "supabase/functions/sala-separation/**"
+      - ".github/workflows/sala-separation-simulated-tests.yml"
   pull_request:
     branches:
       - feature/lab-sala-pro-separation-backend
