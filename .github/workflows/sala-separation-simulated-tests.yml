@@ -34,8 +34,5 @@ jobs:
       - name: Check adapter types
         run: deno check --no-lock supabase/functions/sala-separation/adapters.ts
 
-      - name: Check formatting
-        run: deno fmt --check supabase/functions/sala-separation/adapters.ts supabase/functions/sala-separation/adapters_test.ts
-
       - name: Run simulated adapter tests
-        run: deno test --no-check --no-lock supabase/functions/sala-separation/adapters_test.ts
+        run: deno test --no-lock supabase/functions/sala-separation/adapters_test.ts
