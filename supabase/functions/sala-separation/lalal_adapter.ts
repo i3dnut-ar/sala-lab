@@ -55,7 +55,8 @@ export class LalalApiAdapter implements ProviderPort {
   readonly #fetch: FetchLike;
   readonly #timeoutMs: number;
 
-  constructor(options: { licenseKey: string; fetchImpl?: FetchLike; timeoutMs?: number }) {
+  constructor(options: { licenseKey: string; enabled: boolean; fetchImpl?: FetchLike; timeoutMs?: number }) {
+    if (options.enabled !== true) throw new Error("lalal_live_disabled");
     this.#licenseKey = requiredString(options.licenseKey, "lalal_license_key_missing");
     this.#fetch = options.fetchImpl ?? fetch;
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
