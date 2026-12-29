@@ -68,8 +68,9 @@ Deno.test("worker valida UUID antes de reclamar", async () => {
 Deno.test("worker aborta pasos siguientes si pierde el lease", async () => {
   const lease = new FakeLease();
   const provider = new FakeProvider();
-  // Force lease loss on the first guard by returning false on renewal after a short heartbeat.
-  lease.renewResult = false;
+  const originalUpload = provider.upload.bind(provider);
+  provider.upload = async (...args: Parameters<ProviderPort["upload"]>) => { await new Promise(resolve => setTimeout(resolve, 10)); return originalUpload(...args); };
+  // Force lease loss while the first provider call is in flight; the next step must stop.
   let rejected = false;
   try {
     await runLeasedSeparationWorker({ ...input, heartbeatMs: 1 }, lease, provider, new FakeStorage());
