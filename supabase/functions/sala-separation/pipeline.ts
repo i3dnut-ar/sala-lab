@@ -1,33 +1,15 @@
-// SALA LAB — provider-neutral separation pipeline.
-// Pure orchestration only: no network, Supabase, billing, or provider calls here.
-// A real adapter is injected only after a separately authorized integration test.
-
+// SALA LAB — provider-neutral, checkpoint-resumable separation pipeline.
 export type StemName = "vocals" | "drum" | "bass";
 export type ChannelName = "Voz" | "Batería" | "Bajo" | "Resto";
-export type ProviderTrack = {
-  type: "stem" | "back";
-  label: string;
-  url: string;
-  size?: number | null;
-};
+export type ProviderTrack = { type: "stem" | "back"; label: string; url: string; size?: number | null };
 export type ProviderTaskState =
   | { status: "progress"; progress: number }
   | { status: "success"; tracks: ProviderTrack[]; durationSeconds: number }
   | { status: "error"; code?: string; detail: string }
   | { status: "cancelled" }
   | { status: "server_error"; detail: string };
-
-export type PipelineState =
-  | "authorized" | "uploading" | "uploaded" | "submitted" | "processing"
-  | "downloading" | "persisted" | "provider_deleted" | "completed"
-  | "failed" | "cleanup_pending";
-
-export type PipelineEvent = {
-  state: PipelineState;
-  detail?: string;
-  progress?: number;
-};
-
+export type PipelineState = "authorized" | "uploading" | "uploaded" | "submitted" | "processing" | "downloading" | "persisted" | "provider_deleted" | "completed" | "failed" | "cleanup_pending";
+export type PipelineEvent = { state: PipelineState; detail?: string; progress?: number };
 export type ProviderPort = {
   upload(source: Uint8Array, filename: string): Promise<{ sourceId: string }>;
   start(sourceId: string, stems: StemName[], idempotencyKey: string): Promise<{ taskId: string }>;
@@ -35,49 +17,28 @@ export type ProviderPort = {
   download(url: string): Promise<Uint8Array>;
   delete(sourceId: string): Promise<void>;
 };
-
-export type PrivateStoragePort = {
-  put(path: string, bytes: Uint8Array, contentType: string): Promise<void>;
-  exists(path: string): Promise<boolean>;
-};
-
+export type PrivateStoragePort = { put(path: string, bytes: Uint8Array, contentType: string): Promise<void>; exists(path: string): Promise<boolean> };
+export type PipelineCheckpoint = { providerSourceId?: string | null; providerTaskId?: string | null; resultPaths?: Partial<Record<ChannelName, string>> };
 export type PipelineInput = {
-  jobId: string;
-  source: Uint8Array;
-  filename: string;
-  stems: StemName[];
-  idempotencyKey: string;
-  pollIntervalMs?: number;
-  maxPollAttempts?: number;
-  onEvent?: (event: PipelineEvent) => void;
-  assertLease?: () => Promise<void>;
-  onCheckpoint?: (checkpoint: { providerSourceId?: string; providerTaskId?: string }) => Promise<void>;
+  jobId: string; source?: Uint8Array; filename: string; stems: StemName[]; idempotencyKey: string;
+  pollIntervalMs?: number; maxPollAttempts?: number; onEvent?: (event: PipelineEvent) => void;
+  assertLease?: () => Promise<void>; checkpoint?: PipelineCheckpoint;
+  onCheckpoint?: (checkpoint: PipelineCheckpoint) => Promise<void>;
 };
-
-export type PipelineOutput = {
-  status: "completed";
-  sourceId: string;
-  taskId: string;
-  channels: Record<ChannelName, string>;
-  sourceDurationSeconds: number;
-};
-
-const CHANNEL_BY_STEM: Record<StemName, ChannelName> = {
-  vocals: "Voz",
-  drum: "Batería",
-  bass: "Bajo",
-};
-
+export type PipelineOutput =
+  | { status: "pending"; sourceId: string; taskId: string; progress: number }
+  | { status: "completed"; sourceId: string; taskId: string; channels: Record<ChannelName, string>; sourceDurationSeconds: number };
+const CHANNEL_BY_STEM: Record<StemName, ChannelName> = { vocals: "Voz", drum: "Batería", bass: "Bajo" };
+const PATH_BY_CHANNEL: Record<ChannelName, string> = { "Voz": "voz", "Batería": "bateria", "Bajo": "bajo", "Resto": "resto" };
 async function emit(input: PipelineInput, state: PipelineState, detail?: string, progress?: number) {
   await input.onEvent?.({ state, ...(detail ? { detail } : {}), ...(progress !== undefined ? { progress } : {}) });
 }
-
 function validateInput(input: PipelineInput) {
-  if (!input.jobId.trim() || !input.filename.trim() || !input.source.length) throw new Error("invalid_source");
+  if (!input.jobId.trim() || !input.filename.trim()) throw new Error("invalid_source");
+  if (!input.checkpoint?.providerSourceId && !input.source?.length) throw new Error("invalid_source");
   if (input.stems.length !== 3 || ["vocals", "drum", "bass"].some(stem => !input.stems.includes(stem as StemName)) || new Set(input.stems).size !== 3) throw new Error("invalid_stems");
   if (!input.idempotencyKey.trim()) throw new Error("missing_idempotency_key");
 }
-
 function mapTracks(tracks: ProviderTrack[], stems: StemName[]) {
   const mapped = {} as Record<ChannelName, ProviderTrack>;
   for (const stem of stems) {
@@ -90,81 +51,68 @@ function mapTracks(tracks: ProviderTrack[], stems: StemName[]) {
   mapped.Resto = residuals[0];
   return mapped;
 }
-
-export async function runSeparationPipeline(
-  input: PipelineInput,
-  provider: ProviderPort,
-  storage: PrivateStoragePort,
-): Promise<PipelineOutput> {
+export async function runSeparationPipeline(input: PipelineInput, provider: ProviderPort, storage: PrivateStoragePort): Promise<PipelineOutput> {
   validateInput(input);
-  let sourceId: string | undefined;
-  let persistedPaths: string[] = [];
+  let sourceId = input.checkpoint?.providerSourceId || undefined;
+  let taskId = input.checkpoint?.providerTaskId || undefined;
   try {
-    await emit(input, "uploading");
-    await input.assertLease?.();
-    const uploaded = await provider.upload(input.source, input.filename);
-    sourceId = uploaded.sourceId;
-    if (!sourceId) throw new Error("provider_upload_missing_source_id");
-    await input.onCheckpoint?.({ providerSourceId: sourceId });
+    if (!sourceId) {
+      await emit(input, "uploading"); await input.assertLease?.();
+      const uploaded = await provider.upload(input.source!, input.filename);
+      sourceId = uploaded.sourceId;
+      if (!sourceId) throw new Error("provider_upload_missing_source_id");
+      await input.onCheckpoint?.({ providerSourceId: sourceId });
+    }
     await emit(input, "uploaded");
-
-    await emit(input, "submitted");
-    await input.assertLease?.();
-    const started = await provider.start(sourceId, input.stems, input.idempotencyKey);
-    if (!started.taskId) throw new Error("provider_start_missing_task_id");
-    await input.onCheckpoint?.({ providerTaskId: started.taskId });
-
-    await emit(input, "processing", "task_submitted");
-    const maxAttempts = input.maxPollAttempts ?? 60;
+    if (!taskId) {
+      await emit(input, "submitted"); await input.assertLease?.();
+      const started = await provider.start(sourceId, input.stems, input.idempotencyKey);
+      taskId = started.taskId;
+      if (!taskId) throw new Error("provider_start_missing_task_id");
+      await input.onCheckpoint?.({ providerSourceId: sourceId, providerTaskId: taskId });
+    }
+    await emit(input, "processing");
+    const maxAttempts = input.maxPollAttempts ?? 12;
     let result: Extract<ProviderTaskState, { status: "success" }> | undefined;
+    let progress = 0;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       await input.assertLease?.();
-      const state = await provider.check(started.taskId);
+      const state = await provider.check(taskId);
       if (state.status === "success") { result = state; break; }
       if (state.status === "error") throw new Error(`provider_task_error:${state.code ?? "unknown"}`);
       if (state.status === "cancelled") throw new Error("provider_task_cancelled");
       if (state.status === "server_error") throw new Error("provider_server_error");
-      await emit(input, "processing", undefined, state.progress);
-      if (attempt + 1 < maxAttempts && (input.pollIntervalMs ?? 0) > 0) {
-        await new Promise(resolve => setTimeout(resolve, input.pollIntervalMs));
-      }
+      progress = state.progress;
+      await emit(input, "processing", undefined, progress);
+      if (attempt + 1 < maxAttempts && (input.pollIntervalMs ?? 0) > 0) await new Promise(resolve => setTimeout(resolve, input.pollIntervalMs));
     }
-    if (!result) throw new Error("provider_poll_timeout");
-
+    if (!result) return { status: "pending", sourceId, taskId, progress };
     const mapped = mapTracks(result.tracks, input.stems);
     await emit(input, "downloading");
-    const paths: Record<ChannelName, string> = {} as Record<ChannelName, string>;
+    const paths = {} as Record<ChannelName, string>;
+    const checkpoints = input.checkpoint?.resultPaths ?? {};
     for (const channel of ["Voz", "Batería", "Bajo", "Resto"] as ChannelName[]) {
+      const savedPath = checkpoints[channel];
+      if (savedPath && await storage.exists(savedPath)) { paths[channel] = savedPath; continue; }
       const track = mapped[channel];
       await input.assertLease?.();
       const bytes = await provider.download(track.url);
       if (!bytes.length) throw new Error(`empty_download:${channel}`);
-      const safeChannel = ({ "Voz": "voz", "Batería": "bateria", "Bajo": "bajo", "Resto": "resto" } as const)[channel];
-      const path = `separaciones/${input.jobId}/${safeChannel}.audio`;
+      const path = `separaciones/${input.jobId}/${PATH_BY_CHANNEL[channel]}.audio`;
       await input.assertLease?.();
       await storage.put(path, bytes, "application/octet-stream");
       await input.assertLease?.();
       if (!(await storage.exists(path))) throw new Error(`storage_verification_failed:${channel}`);
       paths[channel] = path;
-      persistedPaths.push(path);
+      await input.onCheckpoint?.({ providerSourceId: sourceId, providerTaskId: taskId, resultPaths: { ...paths } });
     }
-
     await emit(input, "persisted");
-    // Provider files are deleted only after all four private objects are verified.
     await input.assertLease?.();
     await provider.delete(sourceId);
     await emit(input, "provider_deleted");
     await emit(input, "completed");
-    return {
-      status: "completed",
-      sourceId,
-      taskId: started.taskId,
-      channels: paths,
-      sourceDurationSeconds: result.durationSeconds,
-    };
+    return { status: "completed", sourceId, taskId, channels: paths, sourceDurationSeconds: result.durationSeconds };
   } catch (error) {
-    // Deliberately do not delete provider data on failure: it may be needed to retry
-    // an incomplete download or storage write. Cleanup is a separate safe operation.
     await emit(input, "failed", error instanceof Error ? error.message : "unknown_error");
     throw error;
   }
