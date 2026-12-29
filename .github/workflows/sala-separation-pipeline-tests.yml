@@ -10,6 +10,7 @@ on:
     paths:
       - "supabase/functions/sala-separation/**"
       - "supabase/functions/sala-separation-worker/**"
+      - "supabase/migrations/**"
       - ".github/workflows/sala-separation-pipeline-tests.yml"
   pull_request:
     branches:
@@ -22,6 +23,7 @@ on:
     paths:
       - "supabase/functions/sala-separation/**"
       - "supabase/functions/sala-separation-worker/**"
+      - "supabase/migrations/**"
       - ".github/workflows/sala-separation-pipeline-tests.yml"
   workflow_dispatch:
 permissions:
