@@ -72,7 +72,7 @@ function emit(input: PipelineInput, state: PipelineState, detail?: string, progr
 
 function validateInput(input: PipelineInput) {
   if (!input.jobId.trim() || !input.filename.trim() || !input.source.length) throw new Error("invalid_source");
-  if (!input.stems.length || new Set(input.stems).size !== input.stems.length) throw new Error("invalid_stems");
+  if (input.stems.length !== 3 || ["vocals", "drum", "bass"].some(stem => !input.stems.includes(stem as StemName)) || new Set(input.stems).size !== 3) throw new Error("invalid_stems");
   if (!input.idempotencyKey.trim()) throw new Error("missing_idempotency_key");
 }
 
