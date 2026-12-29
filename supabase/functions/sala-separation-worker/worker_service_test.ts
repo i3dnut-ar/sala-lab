@@ -39,9 +39,13 @@ class FakeLease implements SeparationLeasePort {
 class FakeProvider implements ProviderPort {
   calls: string[] = [];
   onUpload?: () => void;
+  pending = false;
   async upload() { this.calls.push("upload"); this.onUpload?.(); return { sourceId: "source-1" }; }
   async start() { this.calls.push("start"); return { taskId: "task-1" }; }
-  async check() { return { status: "success" as const, durationSeconds: 20, tracks: [
+  async check() {
+    this.calls.push("check");
+    if (this.pending) return { status: "progress" as const, progress: 42 };
+    return { status: "success" as const, durationSeconds: 20, tracks: [
     { type: "stem" as const, label: "vocals", url: "https://media.test/v" },
     { type: "stem" as const, label: "drum", url: "https://media.test/d" },
     { type: "stem" as const, label: "bass", url: "https://media.test/b" },
@@ -109,4 +113,18 @@ Deno.test("stale worker cannot persist a checkpoint after lease ownership change
   assert(rejected, "stale checkpoint must fail closed");
   assert(db.row.provider_source_id === null, "stale worker must not overwrite provider checkpoint");
   assert(!db.updates.some(update => update.status === "failed"), "stale worker must not mark replacement worker's job failed");
+});
+
+Deno.test("un trabajo pendiente libera lease y continúa desde checkpoints en la siguiente ejecución", async () => {
+  const db = new FakeDb(), provider = new FakeProvider(), storage = new FakeStorage(), lease = new FakeLease();
+  provider.pending = true;
+  const first = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never });
+  assert(first.status === "pending" && db.row.status === "processing", "pending slice must remain recoverable");
+  assert(lease.activeToken === null, "lease must be released between slices");
+  assert(db.row.provider_source_id === "source-1" && db.row.provider_task_ids instanceof Array, "provider checkpoints must persist");
+  provider.pending = false;
+  const second = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never });
+  assert(second.status === "completed", "second slice should finish");
+  assert(provider.calls.filter(call => call === "upload").length === 1 && provider.calls.filter(call => call === "start").length === 1, "resume must not repeat upload or submit");
+  assert(storage.downloads === 1, "source should only be read in the first slice");
 });
