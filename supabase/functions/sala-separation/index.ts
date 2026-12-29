@@ -83,7 +83,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         if (existing.ensayo_id !== ensayoId || existing.source_path !== sourcePath) return fail(409, "idempotency_key_conflict", origin);
         return reply(200, { ok: true, job: existing, reused: true, provider_called: false, minutes_charged: 0 }, origin);
       }
-      const estimatedMinutes = Math.round(duration * DEFAULT_STEMS.length * 1000) / 1000;
+      const estimatedMinutes = Math.round((duration / 60) * DEFAULT_STEMS.length * 1000) / 1000;
       const { data: job, error: insertError } = await db.from("sala_separation_jobs").insert({
         ensayo_id: ensayoId, owner_device_id: deviceId, idempotency_key: idempotencyKey,
         source_bucket: BUCKET, source_path: sourcePath, source_duration_seconds: duration,
