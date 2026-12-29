@@ -47,8 +47,8 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
   try {
     const storage = new SupabasePrivateStorageAdapter(ctx.supabaseAdmin, "ensayos-privado");
     const provider = new LalalApiAdapter({ licenseKey, enabled: true });
-    const lease = new SupabaseSeparationLeaseAdapter(ctx.supabaseAdmin);
-    const result = await runSeparationJob(ctx.supabaseAdmin, jobId, { storage, provider, lease });
+    const lease = new SupabaseSeparationLeaseAdapter(ctx.supabaseAdmin as never);
+    const result = await runSeparationJob(ctx.supabaseAdmin as never, jobId, { storage, provider, lease });
     return json(result.status === "busy" ? 409 : 200, { ok: true, result });
   } catch (error) {
     const code = error instanceof Error ? error.message : "worker_failed";
