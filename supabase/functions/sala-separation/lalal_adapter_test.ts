@@ -23,7 +23,7 @@ Deno.test("LALAL adapter: upload/start/check y descarga usan contrato v1.1", asy
     if (url === "https://d.lalal.ai/v") return new Response(new Uint8Array([1, 2, 3]));
     throw new Error("unexpected_test_url");
   };
-  const adapter = new LalalApiAdapter({ licenseKey: "test-license", fetchImpl: fakeFetch });
+  const adapter = new LalalApiAdapter({ licenseKey: "test-license", enabled: true, fetchImpl: fakeFetch });
   const uploaded = await adapter.upload(new Uint8Array([7, 8]), "ensayo.m4a");
   const started = await adapter.start(uploaded.sourceId, ["vocals", "drum", "bass"], "00000000-0000-4000-8000-000000000001");
   const state: ProviderTaskState = await adapter.check(started.taskId);
@@ -41,7 +41,7 @@ Deno.test("LALAL adapter: upload/start/check y descarga usan contrato v1.1", asy
 Deno.test("LALAL adapter: bloquea hosts ajenos antes de enviar credenciales", async () => {
   let called = false;
   const fakeFetch: typeof fetch = async () => { called = true; return new Response("no"); };
-  const adapter = new LalalApiAdapter({ licenseKey: "test-license", fetchImpl: fakeFetch });
+  const adapter = new LalalApiAdapter({ licenseKey: "test-license", enabled: true, fetchImpl: fakeFetch });
   let rejected = false;
   try { await adapter.download("https://lalal.ai.attacker.example/file"); } catch {
     rejected = true;
@@ -55,7 +55,7 @@ Deno.test("LALAL adapter: no reenvía la clave a redirección fuera de lalal.ai"
     requested.push(String(input));
     return new Response(null, { status: 302, headers: { location: "https://attacker.example/steal" } });
   };
-  const adapter = new LalalApiAdapter({ licenseKey: "test-license", fetchImpl: fakeFetch });
+  const adapter = new LalalApiAdapter({ licenseKey: "test-license", enabled: true, fetchImpl: fakeFetch });
   let rejected = false;
   try { await adapter.download("https://d.lalal.ai/file"); } catch { rejected = true; }
   assert(rejected && requested.length === 1, "external redirect must not be followed");
@@ -64,7 +64,7 @@ Deno.test("LALAL adapter: no reenvía la clave a redirección fuera de lalal.ai"
 Deno.test("LALAL adapter: interpreta progreso, cancelación y error", async () => {
   let payload: unknown = { result: { "task-2": { status: "progress", progress: 37 } } };
   const fakeFetch: typeof fetch = async () => Response.json(payload);
-  const adapter = new LalalApiAdapter({ licenseKey: "test-license", fetchImpl: fakeFetch });
+  const adapter = new LalalApiAdapter({ licenseKey: "test-license", enabled: true, fetchImpl: fakeFetch });
   let result = await adapter.check("task-2");
   assert(result.status === "progress" && result.progress === 37, "progress should be mapped");
   payload = { result: { "task-2": { status: "cancelled" } } };
@@ -82,7 +82,14 @@ Deno.test("LALAL adapter: delete sólo se invoca explícitamente", async () => {
     assert(init.method === "POST", "delete should use POST");
     return Response.json({});
   };
-  const adapter = new LalalApiAdapter({ licenseKey: "test-license", fetchImpl: fakeFetch });
+  const adapter = new LalalApiAdapter({ licenseKey: "test-license", enabled: true, fetchImpl: fakeFetch });
   await adapter.delete("source-1");
   assert(calls.length === 1 && calls[0].endsWith("/delete/"), "delete endpoint should be called once");
+});
+
+Deno.test("LALAL adapter: bloqueado por defecto sin autorización explícita", () => {
+  let rejected = false;
+  try { new LalalApiAdapter({ licenseKey: "test-license", enabled: false, fetchImpl: async () => new Response() }); }
+  catch (error) { rejected = error instanceof Error && error.message === "lalal_live_disabled"; }
+  assert(rejected, "live adapter must require explicit opt-in");
 });
