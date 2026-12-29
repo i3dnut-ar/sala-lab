@@ -101,14 +101,15 @@ export async function runSeparationJob(
     onFailure: async (token, _error) => {
       await fencedUpdate(token, { status: "failed", error_code: "worker_failed" });
     },
+    onSuccess: async (token, output) => {
+      await fencedUpdate(token, {
+        status: "completed",
+        result_paths: output.channels,
+        completed_at: (deps.now ?? (() => new Date().toISOString()))(),
+        error_code: null,
+      });
+    },
   }, deps.lease, deps.provider, deps.storage);
 
   if (result.status === "busy") return result;
-  if (!leaseToken) throw new Error("separation_lease_not_acquired");
-  await fencedUpdate(leaseToken, {
-    status: "completed",
-    result_paths: result.output.channels,
-    completed_at: (deps.now ?? (() => new Date().toISOString()))(),
-    error_code: null,
-  });
   return { status: "completed" as const, jobId, channels: result.output.channels };}
