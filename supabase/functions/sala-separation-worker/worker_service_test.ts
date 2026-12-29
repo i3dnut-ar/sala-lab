@@ -83,7 +83,9 @@ Deno.test("internal job runner resumes from saved provider IDs instead of reject
   db.row.provider_task_ids = ["existing-task"];
   const provider = new FakeProvider();
   const storage = new FakeStorage();
-  const result = await runSeparationJob(db as never, JOB, { lease: new FakeLease(), provider, storage: storage as never });
+  const lease = new FakeLease();
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
+  const result = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never });
   assert(result.status === "completed", "checkpointed job should resume");
   assert(!provider.calls.includes("upload") && !provider.calls.includes("start"), "resume must not duplicate upload/start");
   assert(storage.downloads === 0, "source audio is unnecessary after provider upload");
@@ -117,6 +119,7 @@ Deno.test("stale worker cannot persist a checkpoint after lease ownership change
 
 Deno.test("un trabajo pendiente libera lease y continúa desde checkpoints en la siguiente ejecución", async () => {
   const db = new FakeDb(), provider = new FakeProvider(), storage = new FakeStorage(), lease = new FakeLease();
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
   provider.pending = true;
   const first = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never });
   assert(first.status === "pending" && db.row.status === "processing", "pending slice must remain recoverable");
