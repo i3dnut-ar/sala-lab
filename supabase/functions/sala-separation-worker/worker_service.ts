@@ -36,7 +36,9 @@ export async function runSeparationJob(
   db: JobDatabase,
   jobId: string,
   deps: {
-    lease: SeparationLeasePort;
+    lease: SeparationLeasePort & {
+      updateJob(jobId: string, leaseToken: string, patch: Record<string, unknown>): Promise<boolean>;
+    };
     provider: ProviderPort;
     storage: SourceStorage;
     now?: () => string;
@@ -60,14 +62,11 @@ export async function runSeparationJob(
     throw new Error("separation_job_stems_invalid");
   }
 
-  const source = await deps.storage.downloadSource(job.source_path);
   const filename = job.source_path.split("/").pop() || "source.audio";
-  const update = async (values: Record<string, unknown>) => {
-    const result = await db.from("sala_separation_jobs").update({
-      ...values,
-      updated_at: (deps.now ?? (() => new Date().toISOString()))(),
-    }).eq("id", jobId);
-    if (result.error) throw new Error("separation_job_checkpoint_failed");
+  let leaseToken: string | undefined;
+  const fencedUpdate = async (token: string, values: Record<string, unknown>) => {
+    const updated = await deps.lease.updateJob(jobId, token, values);
+    if (!updated) throw new Error("separation_lease_lost");
   };
   const statusByEvent: Partial<Record<PipelineEvent["state"], string>> = {
     uploaded: "uploaded",
@@ -78,35 +77,38 @@ export async function runSeparationJob(
     provider_deleted: "provider_deleted",
   };
 
-  try {
-    const result = await runLeasedSeparationWorker({
-      jobId,
-      source,
-      filename,
-      stems: job.requested_stems as ("vocals" | "drum" | "bass")[],
-      idempotencyKey: job.idempotency_key,
-      pollIntervalMs: 2_000,
-      maxPollAttempts: 90,
-      onEvent: async (event) => {
-        const status = statusByEvent[event.state];
-        if (status) await update({ status });
-      },
-      onCheckpoint: async checkpoint => {
-        if (checkpoint.providerSourceId) await update({ provider_source_id: checkpoint.providerSourceId });
-        if (checkpoint.providerTaskId) await update({ provider_task_ids: [checkpoint.providerTaskId] });
-      },
-    }, deps.lease, deps.provider, deps.storage);
+  const result = await runLeasedSeparationWorker({
+    jobId,
+    filename,
+    stems: job.requested_stems as ("vocals" | "drum" | "bass")[],
+    idempotencyKey: job.idempotency_key,
+    pollIntervalMs: 2_000,
+    maxPollAttempts: 90,
+    loadSource: () => deps.storage.downloadSource(job.source_path),
+    onLeaseAcquired: async token => { leaseToken = token; },
+    onEvent: async event => {
+      const status = statusByEvent[event.state];
+      if (status) {
+        if (!leaseToken) throw new Error("separation_lease_not_acquired");
+        await fencedUpdate(leaseToken, { status });
+      }
+    },
+    onCheckpoint: async checkpoint => {
+      if (!leaseToken) throw new Error("separation_lease_not_acquired");
+      if (checkpoint.providerSourceId) await fencedUpdate(leaseToken, { provider_source_id: checkpoint.providerSourceId });
+      if (checkpoint.providerTaskId) await fencedUpdate(leaseToken, { provider_task_ids: [checkpoint.providerTaskId] });
+    },
+    onFailure: async (token, _error) => {
+      await fencedUpdate(token, { status: "failed", error_code: "worker_failed" });
+    },
+  }, deps.lease, deps.provider, deps.storage);
 
-    if (result.status === "busy") return result;
-    await update({
-      status: "completed",
-      result_paths: result.output.channels,
-      completed_at: (deps.now ?? (() => new Date().toISOString()))(),
-      error_code: null,
-    });
-    return { status: "completed" as const, jobId, channels: result.output.channels };
-  } catch (cause) {
-    await update({ status: "failed", error_code: "worker_failed" }).catch(() => {});
-    throw cause;
-  }
-}
+  if (result.status === "busy") return result;
+  if (!leaseToken) throw new Error("separation_lease_not_acquired");
+  await fencedUpdate(leaseToken, {
+    status: "completed",
+    result_paths: result.output.channels,
+    completed_at: (deps.now ?? (() => new Date().toISOString()))(),
+    error_code: null,
+  });
+  return { status: "completed" as const, jobId, channels: result.output.channels };}
