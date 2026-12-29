@@ -18,7 +18,7 @@ export type ProviderPort = {
   delete(sourceId: string): Promise<void>;
 };
 export type PrivateStoragePort = { put(path: string, bytes: Uint8Array, contentType: string): Promise<void>; exists(path: string): Promise<boolean> };
-export type PipelineCheckpoint = { providerSourceId?: string | null; providerTaskId?: string | null; providerDeleted?: boolean; resultPaths?: Partial<Record<ChannelName, string>> };
+export type PipelineCheckpoint = { providerSourceId?: string | null; providerTaskId?: string | null; providerDeleted?: boolean; sourceDurationSeconds?: number; resultPaths?: Partial<Record<ChannelName, string>> };
 export type PipelineInput = {
   jobId: string; source?: Uint8Array; filename: string; stems: StemName[]; idempotencyKey: string;
   pollIntervalMs?: number; maxPollAttempts?: number; onEvent?: (event: PipelineEvent) => void;
@@ -56,6 +56,24 @@ export async function runSeparationPipeline(input: PipelineInput, provider: Prov
   let sourceId = input.checkpoint?.providerSourceId || undefined;
   let taskId = input.checkpoint?.providerTaskId || undefined;
   try {
+    if (input.checkpoint?.providerDeleted) {
+      if (!sourceId || !taskId) throw new Error("provider_deleted_checkpoint_incomplete");
+      const paths = {} as Record<ChannelName, string>;
+      for (const channel of ["Voz", "Batería", "Bajo", "Resto"] as ChannelName[]) {
+        const path = input.checkpoint.resultPaths?.[channel];
+        if (!path || !(await storage.exists(path))) throw new Error(`provider_deleted_result_missing:${channel}`);
+        paths[channel] = path;
+      }
+      await emit(input, "provider_deleted");
+      await emit(input, "completed");
+      return {
+        status: "completed",
+        sourceId,
+        taskId,
+        channels: paths,
+        sourceDurationSeconds: input.checkpoint.sourceDurationSeconds ?? 0,
+      };
+    }
     if (!sourceId) {
       await emit(input, "uploading"); await input.assertLease?.();
       const uploaded = await provider.upload(input.source!, input.filename);
