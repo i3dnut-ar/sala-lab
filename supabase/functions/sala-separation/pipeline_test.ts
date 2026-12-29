@@ -97,12 +97,26 @@ Deno.test("no acepta una respuesta sin residual único", async () => {
   assert(!provider.deleted, "provider data must be retained");
 });
 
-Deno.test("timeout de polling no borra datos del proveedor", async () => {
+Deno.test("agotamiento del presupuesto de polling devuelve pending sin borrar el origen", async () => {
   const provider = new FakeProvider();
   provider.check = async () => ({ status: "progress", progress: 10 });
   const storage = new FakeStorage();
-  let failed = false;
-  try { await runSeparationPipeline({ ...input, maxPollAttempts: 2 }, provider, storage); } catch { failed = true; }
-  assert(failed, "poll timeout expected");
+  const result = await runSeparationPipeline({ ...input, maxPollAttempts: 2 }, provider, storage);
+  assert(result.status === "pending" && result.progress === 10, "poll slice should return pending");
   assert(!provider.deleted, "provider source must be retained");
+});
+
+Deno.test("reanuda desde source/task y conserva pistas ya persistidas", async () => {
+  const provider = new FakeProvider();
+  const storage = new FakeStorage();
+  const saved = "separaciones/job-123/voz.audio";
+  storage.objects.set(saved, new Uint8Array([7]));
+  const result = await runSeparationPipeline({
+    ...input, source: undefined,
+    checkpoint: { providerSourceId: "existing-source", providerTaskId: "existing-task", resultPaths: { "Voz": saved } },
+  }, provider, storage);
+  assert(result.status === "completed", "resumed pipeline should complete");
+  assert(!provider.calls.includes("upload") && !provider.calls.includes("start"), "resume must not duplicate upload or submit");
+  assert(provider.calls.filter(call => call === "download").length === 3, "only missing channels should download");
+  assert(result.channels["Voz"] === saved, "existing verified channel should be retained");
 });
