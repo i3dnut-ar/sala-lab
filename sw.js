@@ -1,8 +1,8 @@
-/* i3dNut SALA LAB — Service Worker v19
+/* i3dNut SALA LAB — Service Worker v20
  * Estrategia única y defensiva: red primero, caché como respaldo.
  * Ninguna ruta de respondWith puede devolver null/undefined.
  */
-const CACHE = 'i3dnut-sala-lab-v19';
+const CACHE = 'i3dnut-sala-lab-v20';
 const ASSETS = [
   './', './index.html', './config.js', './ventas.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
@@ -34,6 +34,17 @@ self.addEventListener('activate', (event) => {
       .filter((key) => key.startsWith('i3dnut-sala-lab-') && key !== CACHE)
       .map((key) => caches.delete(key)));
     await self.clients.claim();
+    // Forzar recarga de las PWA abiertas con HTML/JS anterior al despliegue.
+    // No toca localStorage ni IndexedDB: conserva códigos PRO y ensayos locales.
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    await Promise.all(windows.map(async (client) => {
+      try {
+        const target = new URL(client.url);
+        if (target.origin !== self.location.origin || !target.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
+        target.searchParams.set('sala_sw', '20');
+        await client.navigate(target.href);
+      } catch (_) {}
+    }));
   })());
 });
 
