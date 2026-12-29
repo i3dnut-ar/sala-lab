@@ -54,7 +54,7 @@ const input = {
   jobId: "job-123",
   source: new Uint8Array([9, 8, 7]),
   filename: "ensayo.m4a",
-  stems: ["vocals", "drum", "bass"] as const,
+  stems: ["vocals", "drum", "bass"] as ("vocals" | "drum" | "bass")[],
   idempotencyKey: "00000000-0000-4000-8000-000000000001",
   maxPollAttempts: 4,
 };
