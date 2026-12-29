@@ -1,0 +1,26 @@
+name: SALA LAB — Separation pipeline tests
+on:
+  push:
+    branches: [feature/lab-lalal-circuit]
+    paths:
+      - "supabase/functions/sala-separation/**"
+      - ".github/workflows/sala-separation-pipeline-tests.yml"
+  pull_request:
+    branches: [feature/lab-sala-simulated-adapter]
+    paths:
+      - "supabase/functions/sala-separation/**"
+      - ".github/workflows/sala-separation-pipeline-tests.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pipeline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --no-lock supabase/functions/sala-separation/pipeline.ts
+      - run: deno test --no-lock supabase/functions/sala-separation/pipeline_test.ts
