@@ -144,5 +144,7 @@ Deno.test("reanuda después de provider_deleted sin repetir el cleanup externo",
     },
   }, provider, storage);
   assert(result.status === "completed", "recovery should finish the job");
-  assert(!provider.calls.includes("delete"), "confirmed provider cleanup must not be repeated");
+  assert(result.sourceDurationSeconds === 12, "saved source duration should be retained");
+  assert(!provider.calls.includes("check") && !provider.calls.includes("download") && !provider.calls.includes("delete"),
+    "confirmed provider cleanup must resume from verified storage without provider calls");
 });
