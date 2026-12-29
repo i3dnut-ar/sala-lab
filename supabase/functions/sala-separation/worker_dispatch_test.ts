@@ -14,7 +14,7 @@ Deno.test("dispatch is disabled unless both server-side flags are enabled", asyn
 });
 
 Deno.test("dispatch sends secret default only in apikey header", async () => {
-  let captured: Request | null = null;
+  const capturedRequests: Request[] = [];
   const result = await dispatchSeparationWorker(JOB, {
     getEnv: name => ({
       SALA_WORKER_DISPATCH_ENABLED: "true",
@@ -23,11 +23,12 @@ Deno.test("dispatch sends secret default only in apikey header", async () => {
       SUPABASE_SECRET_KEYS: JSON.stringify({ default: "sb_secret_test_only" }),
     })[name],
     fetcher: async (input, init) => {
-      captured = new Request(input, init);
+      capturedRequests.push(new Request(input, init));
       return new Response(null, { status: 202 });
     },
   });
   assertEquals(result, { state: "dispatched", http_status: 202 });
+  const captured = capturedRequests[0];
   if (!captured) throw new Error("fetch was not called");
   assertEquals(captured.url, "https://example.supabase.co/functions/v1/sala-separation-worker");
   assertEquals(captured.method, "POST");
@@ -55,7 +56,7 @@ Deno.test("dispatch never follows redirects", async () => {
 });
 
 Deno.test("missing secret and invalid job IDs fail closed", async () => {
-  const base = {
+  const base: Record<string, string> = {
     SALA_WORKER_DISPATCH_ENABLED: "true",
     SALA_LALAL_LIVE_ENABLED: "true",
     SUPABASE_URL: "https://example.supabase.co",
