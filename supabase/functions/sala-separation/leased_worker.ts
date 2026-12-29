@@ -10,7 +10,12 @@ export type SeparationLeasePort = {
   release(jobId: string, token: string): Promise<boolean>;
 };
 
-export type LeasedWorkerInput = Omit<PipelineInput, "assertLease"> & {
+export type LeasedWorkerInput = Omit<PipelineInput, "assertLease" | "source"> & {
+  source?: Uint8Array;
+  loadSource?: () => Promise<Uint8Array>;
+  onLeaseAcquired?: (token: string) => Promise<void>;
+  onFailure?: (token: string, error: unknown) => Promise<void>;
+  onSuccess?: (token: string, output: PipelineOutput) => Promise<void>;
   leaseSeconds?: number;
   heartbeatMs?: number;
 };
@@ -57,14 +62,26 @@ export async function runLeasedSeparationWorker(
   }, heartbeatMs);
 
   try {
+    await input.onLeaseAcquired?.(token);
     await assertLease();
+    // Source reads are deliberately deferred until after the atomic lease claim.
+    const source = input.loadSource ? await input.loadSource() : input.source;
+    if (!source?.length) throw new Error("invalid_source");
+    await assertLease();
+    const { loadSource: _loadSource, onLeaseAcquired: _onLeaseAcquired, onFailure: _onFailure, onSuccess: _onSuccess, ...pipelineInput } = input;
     const output = await runSeparationPipeline(
-      { ...input, assertLease },
+      { ...pipelineInput, source, assertLease },
       provider,
       storage,
     );
     await assertLease();
+    await input.onSuccess?.(token, output);
+    await assertLease();
     return { status: "completed", jobId: input.jobId, output };
+  } catch (error) {
+    // Persist failure while this worker still owns the lease; stale workers are fenced out.
+    try { await input.onFailure?.(token, error); } catch { /* preserve the original failure */ }
+    throw error;
   } finally {
     clearInterval(heartbeat);
     // Token ownership in the RPC prevents an expired worker releasing a newer lease.
