@@ -1,6 +1,8 @@
 // i3dNut SALA PRO — autorización y registro de trabajos de separación.
 // LAB only. Este primer corte NO llama a LALAL.AI ni consume minutos.
 import { withSupabase } from "npm:@supabase/server@1";
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { dispatchSeparationWorker } from "./worker_dispatch.ts";
 const BUCKET = "ensayos-privado";
 const DEFAULT_STEMS = ["vocals", "drum", "bass"];
 const MAX_TOPIC_SECONDS = 9 * 60;
@@ -46,6 +48,25 @@ async function authenticateCreator(db: any, ensayoId: string, deviceId: string, 
 function findTopic(temas: unknown, path: string) {
   if (!Array.isArray(temas)) return null;
   return temas.find((topic: any) => topic && topic.storage_bucket === BUCKET && topic.storage_path === path) || null;
+}
+
+function scheduleWorkerDispatch(jobId: string): boolean {
+  if (
+    Deno.env.get("SALA_WORKER_DISPATCH_ENABLED") !== "true" ||
+    Deno.env.get("SALA_LALAL_LIVE_ENABLED") !== "true"
+  ) return false;
+
+  EdgeRuntime.waitUntil(
+    dispatchSeparationWorker(jobId, { getEnv: name => Deno.env.get(name) ?? undefined })
+      .then(result => {
+        if (result.state !== "dispatched") {
+          // Never log request headers, keys, provider payloads, or response bodies.
+          console.warn("sala worker dispatch did not complete", { job_id: jobId, state: result.state });
+        }
+      })
+      .catch(() => console.warn("sala worker dispatch failed", { job_id: jobId }))
+  );
+  return true;
 }
 Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, ctx) => {
   const origin = req.headers.get("origin");
@@ -99,7 +120,11 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         }
         return fail(500, "job_create_failed", origin);
       }
-      return reply(201, { ok: true, job, reused: false, provider_called: false, minutes_charged: 0 }, origin);
+      const workerDispatch = scheduleWorkerDispatch(job.id);
+      return reply(201, {
+        ok: true, job, reused: false, provider_called: false, minutes_charged: 0,
+        worker_dispatch: workerDispatch ? "scheduled" : "disabled",
+      }, origin);
     }
     if (action === "status") {
       const jobId = body.job_id;
