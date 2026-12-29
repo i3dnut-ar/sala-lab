@@ -2225,10 +2225,15 @@ const Cloud = {
   publicUrl(path) { return `${this.url}/storage/v1/object/public/${this.BUCKET}/${path}`; },
 
   async storageAction(payload) {
+    // Defensa central: toda preparación incluye las credenciales persistentes
+    // aunque un llamador antiguo haya omitido device_token.
+    const requestPayload = payload && payload.action === 'prepare'
+      ? { ...payload, device_id: payload.device_id || DEVICE_ID, device_token: payload.device_token || PUSH_DEVICE_TOKEN }
+      : payload;
     const res = await fetch(`${this.url}/functions/v1/sala-storage`, {
       method: 'POST',
       headers: this.headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload),
+      body: JSON.stringify(requestPayload),
       cache: 'no-store'
     });
     await this.check(res);
