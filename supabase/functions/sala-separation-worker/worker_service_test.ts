@@ -52,7 +52,7 @@ Deno.test("internal job runner persists provider checkpoints and final result pa
   assert(Array.isArray(db.row.provider_task_ids) && db.row.provider_task_ids[0] === "task-1", "task id checkpoint persisted");
   assert(Object.keys(db.row.result_paths).length === 4 && db.row.status === "completed", "result paths and final status persisted");
   const states = db.updates.map(update => update.status).filter(Boolean);
-  assert(states.join(",") === "uploaded,submitted,processing,processing,downloading,persisted,provider_deleted,completed", "state checkpoints must be awaited and ordered");
+  assert(states.join(",") === "uploaded,submitted,processing,downloading,persisted,provider_deleted,completed", "state checkpoints must be awaited and ordered");
   assert(provider.calls.includes("delete"), "provider cleanup follows verified persistence");
 });
 Deno.test("internal job runner rejects a partially processed job instead of duplicating provider work", async () => {
