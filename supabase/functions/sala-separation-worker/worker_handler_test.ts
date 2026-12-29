@@ -73,3 +73,10 @@ Deno.test("worker HTTP gate maps busy and known worker errors", async () => {
   assert((await notFound(request())).status === 404, "missing job maps to 404");
   assert((await conflict(request())).status === 409, "recovery required maps to conflict");
 });
+
+Deno.test("worker HTTP gate returns 202 for a pending checkpoint slice", async () => {
+  const handler = createWorkerRequestHandler({ ...enabled(), run: async () => ({ status: "pending" as const, progress: 35 }) });
+  const response = await handler(request());
+  const body = await response.json();
+  assert(response.status === 202 && body.retry_scheduled === true, "pending work should be accepted for continuation");
+});
