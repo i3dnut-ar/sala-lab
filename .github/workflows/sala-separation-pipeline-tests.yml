@@ -6,6 +6,7 @@ on:
       - feature/lab-lalal-real-adapters
       - feature/lab-lalal-integration-orchestrator
       - feature/lab-lalal-leased-worker
+      - feature/lab-lalal-worker-handler
     paths:
       - "supabase/functions/sala-separation/**"
       - ".github/workflows/sala-separation-pipeline-tests.yml"
@@ -16,6 +17,7 @@ on:
       - feature/lab-lalal-real-adapters
       - feature/lab-lalal-integration-orchestrator
       - feature/lab-lalal-leased-worker
+      - feature/lab-lalal-worker-handler
     paths:
       - "supabase/functions/sala-separation/**"
       - ".github/workflows/sala-separation-pipeline-tests.yml"
@@ -32,4 +34,4 @@ jobs:
         with:
           deno-version: v2.x
       - run: deno check --no-lock supabase/functions/sala-separation-worker/index.ts supabase/functions/sala-separation-worker/worker_service.ts supabase/functions/sala-separation/pipeline.ts supabase/functions/sala-separation/lalal_adapter.ts supabase/functions/sala-separation/supabase_storage_adapter.ts supabase/functions/sala-separation/lease.ts supabase/functions/sala-separation/leased_worker.ts
-      - run: deno test --no-lock supabase/functions/sala-separation/pipeline_test.ts supabase/functions/sala-separation/adapters_test.ts supabase/functions/sala-separation/lalal_adapter_test.ts supabase/functions/sala-separation/supabase_storage_adapter_test.ts supabase/functions/sala-separation/lease_test.ts supabase/functions/sala-separation/leased_worker_test.ts
+      - run: deno test --no-lock supabase/functions/sala-separation/pipeline_test.ts supabase/functions/sala-separation/adapters_test.ts supabase/functions/sala-separation/lalal_adapter_test.ts supabase/functions/sala-separation/supabase_storage_adapter_test.ts supabase/functions/sala-separation/lease_test.ts supabase/functions/sala-separation/leased_worker_test.ts supabase/functions/sala-separation-worker/worker_service_test.ts
