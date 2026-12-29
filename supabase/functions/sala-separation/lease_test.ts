@@ -30,3 +30,23 @@ Deno.test("lease adapter: rejects invalid identity and duration before RPC", asy
   rejected = false; try { await adapter.claim(jobId, token, 10); } catch { rejected = true; }
   assert(rejected && !called, "invalid duration rejected locally");
 });
+
+Deno.test("lease adapter: fenced job update forwards token and patch", async () => {
+  const patch = { status: "processing", provider_task_ids: ["task-1"] };
+  const adapter = new SupabaseSeparationLeaseAdapter({ async rpc(name, args) {
+    assert(name === "sala_update_separation_job_with_lease", "fenced update RPC expected");
+    assert(args.p_job_id === jobId && args.p_lease_token === token, "lease identity forwarded");
+    assert(JSON.stringify(args.p_patch) === JSON.stringify(patch), "patch forwarded unchanged");
+    return { data: true, error: null };
+  }});
+  assert(await adapter.updateJob(jobId, token, patch), "owned job update succeeds");
+});
+
+Deno.test("lease adapter: stale ownership returns false and invalid patch is rejected", async () => {
+  let called = false;
+  const adapter = new SupabaseSeparationLeaseAdapter({ async rpc() { called = true; return { data: false, error: null }; } });
+  assert(!(await adapter.updateJob(jobId, token, { status: "processing" })), "stale lease is rejected");
+  let rejected = false;
+  try { await adapter.updateJob(jobId, token, { lease_token: "attacker" }); } catch { rejected = true; }
+  assert(rejected && called, "unapproved patch field rejected before RPC");
+});
