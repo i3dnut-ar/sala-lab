@@ -10,3 +10,7 @@ stack = true
 [functions.sala-separation-worker]
 # Service-to-service calls authenticate through @supabase/server auth: "secret".
 verify_jwt = false
+
+[functions.sala-separation-reaper]
+# Supabase Cron calls this endpoint server-to-server with the secret key.
+verify_jwt = false
