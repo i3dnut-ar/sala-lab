@@ -27,6 +27,18 @@ export class SupabaseSeparationLeaseAdapter {
     if (error) throw new Error("separation_lease_renew_failed");
     return data === true;
   }
+  async updateJob(jobId: string, leaseToken: string, patch: Record<string, unknown>): Promise<boolean> {
+    this.validate(jobId, leaseToken, 120);
+    const allowed = new Set(["status", "provider_source_id", "provider_task_ids", "result_paths", "completed_at", "error_code"]);
+    if (!patch || typeof patch !== "object" || Object.keys(patch).some(key => !allowed.has(key))) {
+      throw new Error("invalid_fenced_update_patch");
+    }
+    const { data, error } = await this.client.rpc("sala_update_separation_job_with_lease", {
+      p_job_id: jobId, p_lease_token: leaseToken, p_patch: patch,
+    });
+    if (error) throw new Error("separation_job_fenced_update_failed");
+    return data === true;
+  }
   async release(jobId: string, leaseToken: string): Promise<boolean> {
     this.validate(jobId, leaseToken, 120);
     const { data, error } = await this.client.rpc("sala_release_separation_job_lease", {
