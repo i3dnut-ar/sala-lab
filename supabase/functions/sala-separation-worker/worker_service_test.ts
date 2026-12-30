@@ -73,6 +73,8 @@ Deno.test("internal job runner persists provider checkpoints and final result pa
   const result = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as FakeStorage & { downloadSource(path: string): Promise<Uint8Array> }, now: () => "2026-12-29T00:00:00.000Z" });
   assert(result.status === "completed", "job should complete");
   assert(db.row.provider_source_id === "source-1", "source id checkpoint persisted");
+  assert(typeof db.row.upload_attempt_id === "string" && typeof db.row.upload_started_at === "string", "upload intent evidence persists on successful upload");
+  assert(typeof db.row.source_sha256 === "string" && /^[0-9a-f]{64}$/.test(db.row.source_sha256), "source fingerprint persists with upload checkpoint");
   assert(Array.isArray(db.row.provider_task_ids) && db.row.provider_task_ids[0] === "task-1", "task id checkpoint persisted");
   assert(Object.keys(db.row.result_paths).length === 4 && db.row.status === "completed", "result paths and final status persisted");
   const states = db.updates.map(update => update.status).filter(Boolean);
