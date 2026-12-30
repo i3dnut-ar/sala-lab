@@ -1,5 +1,5 @@
 -- SALA LAB only: isolate recovery-test fixtures from ordinary user jobs.
--- Apply only after reviewing PR #14; this migration is not applied to Supabase.
+-- Applied and verified only in project i3dnut-sala-lab (migration version 20261230105719).
 begin;
 
 alter table public.sala_separation_jobs
