@@ -43,9 +43,11 @@ class FakeProvider implements ProviderPort {
 class FakeStorage implements PrivateStoragePort {
   objects = new Map<string, Uint8Array>();
   failPutAt = "";
-  async put(path: string, bytes: Uint8Array) {
+  contentTypes = new Map<string, string>();
+  async put(path: string, bytes: Uint8Array, contentType: string) {
     if (this.failPutAt && path.endsWith(this.failPutAt)) throw new Error("storage_write_failed");
     this.objects.set(path, bytes);
+    this.contentTypes.set(path, contentType);
   }
   async exists(path: string) { return this.objects.has(path); }
 }
@@ -67,6 +69,8 @@ Deno.test("circuito completo simulado: upload, split, polling, cuatro descargas,
   assert(result.status === "completed", "pipeline must complete");
   assert(Object.keys(result.channels).join(",") === "Voz,Batería,Bajo,Resto", "four channels expected");
   assert(storage.objects.size === 4, "four private objects expected");
+  assert([...storage.contentTypes.values()].every(type => type === "audio/mp4"),
+    "M4A source outputs must use an allowed audio MIME type");
   assert(provider.deleted, "provider data deleted after persistence verification");
   assert(states.includes("persisted") && states.includes("provider_deleted") && states.includes("completed"), "expected state transitions");
   assert(provider.calls.filter(x => x === "download").length === 4, "four tracks downloaded");
