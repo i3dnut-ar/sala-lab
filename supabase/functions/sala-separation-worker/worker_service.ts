@@ -59,6 +59,14 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
     jobId, filename, stems: job.requested_stems as ("vocals" | "drum" | "bass")[],
     idempotencyKey: job.idempotency_key, pollIntervalMs: 1_500, maxPollAttempts: 12,
     checkpoint: { providerSourceId: job.provider_source_id, providerTaskId, providerDeleted: job.status === "provider_deleted", sourceDurationSeconds: job.source_duration_seconds, resultPaths: savedPaths },
+    onCheckpoint: async checkpoint => {
+      if (!leaseToken) throw new Error("separation_lease_not_acquired");
+      const patch: Record<string, unknown> = {};
+      if (checkpoint.providerSourceId) patch.provider_source_id = checkpoint.providerSourceId;
+      if (checkpoint.providerTaskId) patch.provider_task_ids = [checkpoint.providerTaskId];
+      if (checkpoint.resultPaths) patch.result_paths = { ...savedPaths, ...checkpoint.resultPaths };
+      await fencedUpdate(leaseToken, patch);
+    },
     loadSource: () => deps.storage.downloadSource(job.source_path),
     onLeaseAcquired: async token => { leaseToken = token; },
     onEvent: async event => {
