@@ -1,8 +1,6 @@
--- Manual, rollback-only verification for:
--- 20261230100000_sala_separation_recovery_test_isolation.sql
--- Run only in i3dnut-sala-lab after the migration is reviewed and applied.
--- The script aborts if any ordinary recovery candidate exists, so the normal
--- batch RPC cannot reserve a real user's job during this check.
+-- Manual, rollback-only verification for the recovery-test fixture isolation.
+-- Run only in i3dnut-sala-lab after migrations are applied.
+-- Aborts if any ordinary recovery candidate exists; leaves no rows or objects.
 begin;
 
 do $$
@@ -12,8 +10,7 @@ declare
   v_claimed integer;
 begin
   if exists (
-    select 1
-      from public.sala_separation_jobs j
+    select 1 from public.sala_separation_jobs j
      where not coalesce(j.recovery_test_fixture, false)
        and j.status in ('authorized','uploaded','submitted','processing','downloading','persisted','provider_deleted')
        and (j.lease_token is null or j.lease_expires_at <= clock_timestamp())
@@ -25,8 +22,8 @@ begin
     raise exception 'verification_aborted_ordinary_recovery_candidates_exist';
   end if;
 
-  perform set_config('request.jwt.claim.role', 'service_role', true);
-
+  -- Simulate the effective database role assigned to a request using a Supabase secret key.
+  perform set_config('role', 'service_role', true);
   insert into public.ensayos (id, nombre, fecha, duracion, temas, owner_device_id)
   values (v_fixture_ensayo, 'SALA recovery fixture verification', clock_timestamp(), 1, '[]'::jsonb, 'cel-AAAAAAAAAAAAAAAAAAAA');
 
@@ -41,7 +38,8 @@ begin
     array['vocals','drum','bass'], 'lalal_ai', 'authorized', 0.05, true
   );
 
-  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  -- A client role must not be able to set or preserve the fixture marker.
+  perform set_config('role', 'authenticated', true);
   begin
     update public.sala_separation_jobs
        set recovery_test_fixture = true
@@ -51,25 +49,15 @@ begin
     null;
   end;
 
-  perform set_config('request.jwt.claim.role', 'service_role', true);
+  perform set_config('role', 'service_role', true);
+  select count(*) into v_claimed from public.sala_claim_separation_recovery_batch(10, 90);
+  if v_claimed <> 0 then raise exception 'ordinary_reaper_claimed_fixture_or_unexpected_job'; end if;
 
-  select count(*) into v_claimed
-    from public.sala_claim_separation_recovery_batch(10, 90);
-  if v_claimed <> 0 then
-    raise exception 'ordinary_reaper_claimed_fixture_or_unexpected_job';
-  end if;
+  select count(*) into v_claimed from public.sala_claim_separation_recovery_fixture(v_fixture_job, 90);
+  if v_claimed <> 1 then raise exception 'fixture_reaper_did_not_claim_exact_fixture'; end if;
 
-  select count(*) into v_claimed
-    from public.sala_claim_separation_recovery_fixture(v_fixture_job, 90);
-  if v_claimed <> 1 then
-    raise exception 'fixture_reaper_did_not_claim_exact_fixture';
-  end if;
-
-  select count(*) into v_claimed
-    from public.sala_claim_separation_recovery_fixture(v_fixture_job, 90);
-  if v_claimed <> 0 then
-    raise exception 'fixture_reaper_claimed_same_reservation_twice';
-  end if;
+  select count(*) into v_claimed from public.sala_claim_separation_recovery_fixture(v_fixture_job, 90);
+  if v_claimed <> 0 then raise exception 'fixture_reaper_claimed_same_reservation_twice'; end if;
 
   if not has_function_privilege('service_role', 'public.sala_claim_separation_recovery_fixture(uuid,integer)', 'EXECUTE') then
     raise exception 'service_role_fixture_rpc_permission_missing';
