@@ -5,6 +5,7 @@ import { withSupabase } from "npm:@supabase/server@1";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createRecoveryReaper } from "../sala-separation-reaper/recovery_reaper.ts";
 import { createRecoveryTestHarness, type RecoveryTestFixture } from "./recovery_test_harness.ts";
+import { cleanupRecoveryFixture } from "./fixture_cleanup.ts";
 
 const LAB_PROJECT_HOST = "vajuymdinxiykycvmvmy.supabase.co";
 const BUCKET = "ensayos-privado";
@@ -182,12 +183,19 @@ async function cleanupFixture(
   fixture: RecoveryTestFixture,
   deleteEnsayo: boolean,
 ): Promise<void> {
-  const storage = admin.storage.from(BUCKET);
-  const paths = [fixture.sourcePath, ...fixture.outputPaths];
-  const removed = await storage.remove(paths);
-  const job = await admin.from("sala_separation_jobs").delete().eq("id", fixture.jobId);
-  const ensayo = deleteEnsayo
-    ? await admin.from("ensayos").delete().eq("id", fixture.ensayoId)
-    : { error: null };
-  if (removed.error || job.error || ensayo.error) throw new Error("recovery_fixture_cleanup_failed");
+  await cleanupRecoveryFixture(fixture, {
+    removeStorage: async paths => {
+      const { error } = await admin.storage.from(BUCKET).remove(paths);
+      if (error) throw new Error("recovery_fixture_storage_cleanup_failed");
+    },
+    deleteJob: async jobId => {
+      const { error } = await admin.from("sala_separation_jobs").delete().eq("id", jobId);
+      if (error) throw new Error("recovery_fixture_job_cleanup_failed");
+    },
+    deleteEnsayo: async ensayoId => {
+      if (!deleteEnsayo) return;
+      const { error } = await admin.from("ensayos").delete().eq("id", ensayoId);
+      if (error) throw new Error("recovery_fixture_ensayo_cleanup_failed");
+    },
+  });
 }
