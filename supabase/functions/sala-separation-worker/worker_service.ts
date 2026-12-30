@@ -90,7 +90,10 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
         error_code: uploadOutcomeUnknown ? "upload_outcome_unknown_manual_review" :
           terminal ? "worker_terminal_failure" : "worker_retryable_failure",
       };
-      if (uploadOutcomeUnknown) patch.status = "upload_review";
+      if (uploadOutcomeUnknown) {
+        patch.status = "upload_review";
+        patch.upload_review_required_at = (deps.now ?? (() => new Date().toISOString()))();
+      }
       else if (terminal) patch.status = "failed";
       await fencedUpdate(token, patch);
     },
