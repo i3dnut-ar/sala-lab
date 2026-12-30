@@ -145,7 +145,7 @@ Deno.serve(withSupabase({ auth: "secret", cors: "disabled" }, async (req, ctx) =
 
 type CleanupAdmin = {
   storage: { from(bucket: string): { remove(paths: string[]): Promise<{ error: { message?: string } | null }> } };
-  from(table: string): { delete(): { eq(column: string, value: unknown): Promise<{ error: { message?: string } | null }> } };
+  from(table: string): { delete(): { eq(column: string, value: unknown): PromiseLike<{ error: { message?: string } | null }> } };
 };
 
 async function cleanupFixture(
