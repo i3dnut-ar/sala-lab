@@ -135,6 +135,7 @@ Deno.test("un trabajo pendiente libera lease y continúa desde checkpoints en la
   assert(storage.downloads === 1, "source should only be read in the first slice");
 });
 
+// Reaper dispatch is routed into the worker handler in-process; no Supabase or provider network is reachable.
 Deno.test("durable recovery full HTTP cycle runs only against fake provider", async () => {
   const db = new FakeDb(), lease = new FakeLease(), provider = new FakeProvider(), storage = new FakeStorage();
   db.row.status = "uploaded";
