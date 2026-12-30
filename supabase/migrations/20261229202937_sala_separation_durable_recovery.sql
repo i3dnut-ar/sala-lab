@@ -1,5 +1,5 @@
 -- SALA LAB only: durable, fenced dispatch reservations for expired separation jobs.
--- This migration is proposed in Git; it has NOT been applied to any Supabase project.
+-- Applied and verified in project i3dnut-sala-lab (migration version 20261229202937).
 begin;
 
 alter table public.sala_separation_jobs
