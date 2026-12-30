@@ -18,7 +18,7 @@ export type ProviderPort = {
   delete(sourceId: string): Promise<void>;
 };
 export type PrivateStoragePort = { put(path: string, bytes: Uint8Array, contentType: string): Promise<void>; exists(path: string): Promise<boolean> };
-export type PipelineCheckpoint = { providerSourceId?: string | null; providerTaskId?: string | null; providerDeleted?: boolean; sourceDurationSeconds?: number; resultPaths?: Partial<Record<ChannelName, string>> };
+export type PipelineCheckpoint = { providerSourceId?: string | null; providerTaskId?: string | null; providerDeleted?: boolean; sourceDurationSeconds?: number; resultPaths?: Partial<Record<ChannelName, string>>; uploadAttemptId?: string; uploadStartedAt?: string; sourceSha256?: string };
 export type PipelineInput = {
   jobId: string; source?: Uint8Array; filename: string; stems: StemName[]; idempotencyKey: string;
   pollIntervalMs?: number; maxPollAttempts?: number; onEvent?: (event: PipelineEvent) => void;
@@ -89,7 +89,14 @@ export async function runSeparationPipeline(input: PipelineInput, provider: Prov
     }
     if (!sourceId) {
       await emit(input, "uploading"); await input.assertLease?.();
-      const uploaded = await provider.upload(input.source!, input.filename);
+      const sourceBytes = input.source!;
+      const digest = await crypto.subtle.digest("SHA-256", sourceBytes);
+      const sourceSha256 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      const uploadAttemptId = crypto.randomUUID();
+      const uploadStartedAt = new Date().toISOString();
+      await input.onCheckpoint?.({ uploadAttemptId, uploadStartedAt, sourceSha256 });
+      await input.assertLease?.();
+      const uploaded = await provider.upload(sourceBytes, input.filename);
       sourceId = uploaded.sourceId;
       if (!sourceId) throw new Error("provider_upload_missing_source_id");
       await input.onCheckpoint?.({ providerSourceId: sourceId });
