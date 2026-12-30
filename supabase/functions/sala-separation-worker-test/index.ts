@@ -1,5 +1,5 @@
 // SALA LAB only — isolated recovery-test worker.
-// This function intentionally has no LALAL adapter and performs no outbound provider requests.
+// This function intentionally has no LALAL adapter and performs no outbound provider requests.\n// Fixture URLs are opaque identifiers; this adapter must never fetch or resolve them.
 import { withSupabase } from "npm:@supabase/server@1";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { SupabasePrivateStorageAdapter } from "../sala-separation/supabase_storage_adapter.ts";
