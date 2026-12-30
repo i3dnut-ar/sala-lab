@@ -14,3 +14,7 @@ verify_jwt = false
 [functions.sala-separation-reaper]
 # Supabase Cron calls this endpoint server-to-server with the secret key.
 verify_jwt = false
+
+[functions.sala-separation-worker-test]
+# LAB-only fake provider; disabled unless SALA_RECOVERY_TEST_ENABLED is explicitly true.
+verify_jwt = false
