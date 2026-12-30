@@ -18,3 +18,7 @@ verify_jwt = false
 [functions.sala-separation-worker-test]
 # LAB-only fake provider; disabled unless SALA_RECOVERY_TEST_ENABLED is explicitly true.
 verify_jwt = false
+
+[functions.sala-separation-reaper-test]
+# LAB-only isolated fixture round-trip; requires SALA_RECOVERY_TEST_ENABLED=true.
+verify_jwt = false
