@@ -12,7 +12,7 @@ const job = {
 };
 function assert(value: unknown, message: string): asserts value { if (!value) throw new Error(message); }
 class FakeDb {
-  row: { id: string; status: string; source_bucket: string; source_path: string; source_duration_seconds: number; requested_stems: string[]; idempotency_key: string; provider_source_id: string | null; provider_task_ids: unknown; result_paths: Record<string, string> } = structuredClone(job);
+  row: { id: string; status: string; source_bucket: string; source_path: string; source_duration_seconds: number; requested_stems: string[]; idempotency_key: string; provider_source_id: string | null; provider_task_ids: unknown; result_paths: Record<string, string>; error_code?: string } = structuredClone(job);
   updates: Record<string, unknown>[] = [];
   from() {
     return {
@@ -205,7 +205,7 @@ Deno.test("transient worker failures preserve the resumable checkpoint for the r
   const db = new FakeDb(), lease = new FakeLease(), storage = new FakeStorage();
   lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
   const provider = new class extends FakeProvider {
-    async start() { this.calls.push("start"); throw new Error("lalal_http_503"); }
+    override async start(): Promise<never> { this.calls.push("start"); throw new Error("lalal_http_503"); }
   }();
   let rejected = false;
   try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
@@ -223,7 +223,7 @@ Deno.test("deterministic provider task errors become terminal and require review
   db.row.provider_task_ids = ["existing-task"];
   lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
   const provider = new class extends FakeProvider {
-    async check() { this.calls.push("check"); throw new Error("provider_task_cancelled"); }
+    override async check(): Promise<never> { this.calls.push("check"); throw new Error("provider_task_cancelled"); }
   }();
   let rejected = false;
   try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
@@ -238,7 +238,7 @@ Deno.test("ambiguous upload failure stops automatic retry to prevent duplicate p
   const db = new FakeDb(), lease = new FakeLease(), storage = new FakeStorage();
   lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
   const provider = new class extends FakeProvider {
-    async upload() { this.calls.push("upload"); throw new Error("network_timeout"); }
+    override async upload(): Promise<never> { this.calls.push("upload"); throw new Error("network_timeout"); }
   }();
   let rejected = false;
   try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
