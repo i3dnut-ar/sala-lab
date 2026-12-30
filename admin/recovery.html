@@ -44,7 +44,7 @@ if(!cfg?.LAB_MODE || cfg.SUPABASE_URL!=="https://vajuymdinxiykycvmvmy.supabase.c
 const supabase=createClient(cfg.SUPABASE_URL,cfg.SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function call(action,extra={}){const {data,error}=await supabase.functions.invoke("sala-separation-review-admin",{body:{action,...extra}});if(error)throw new Error(error.message||"No se pudo completar la solicitud");if(data?.error)throw new Error(data.error);return data}
+async function call(action,extra={}){const {data,error}=await supabase.functions.invoke("sala-separation-review-admin",{body:{action,...extra}});if(error){let detail=error.message||"No se pudo completar la solicitud";try{const payload=await error.context?.clone?.().json();if(payload?.error)detail=payload.error;}catch{}throw new Error(detail)}if(data?.error)throw new Error(data.error);return data}
 function setStatus(message,kind=""){ $("status").className=kind; $("status").textContent=message; }
 function renderJob(job){
  const card=document.createElement("article");card.className="job";
