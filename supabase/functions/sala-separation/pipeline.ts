@@ -90,7 +90,9 @@ export async function runSeparationPipeline(input: PipelineInput, provider: Prov
     if (!sourceId) {
       await emit(input, "uploading"); await input.assertLease?.();
       const sourceBytes = input.source!;
-      const digest = await crypto.subtle.digest("SHA-256", sourceBytes);
+      const digestInput = new ArrayBuffer(sourceBytes.byteLength);
+      new Uint8Array(digestInput).set(sourceBytes);
+      const digest = await crypto.subtle.digest("SHA-256", digestInput);
       const sourceSha256 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
       const uploadAttemptId = crypto.randomUUID();
       const uploadStartedAt = new Date().toISOString();
