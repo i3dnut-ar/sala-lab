@@ -35,6 +35,7 @@ on:
       - "supabase/functions/sala-separation-worker/**"
       - "supabase/functions/sala-separation-worker-test/**"
       - "supabase/functions/sala-separation-reaper/**"
+      - "supabase/functions/sala-separation-reaper-test/**"
       - "supabase/migrations/**"
       - "supabase/snippets/**"
       - "supabase/config.toml"
