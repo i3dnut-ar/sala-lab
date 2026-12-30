@@ -29,7 +29,7 @@ export class SupabaseSeparationLeaseAdapter {
   }
   async updateJob(jobId: string, leaseToken: string, patch: Record<string, unknown>): Promise<boolean> {
     this.validate(jobId, leaseToken, 120);
-    const allowed = new Set(["status", "provider_source_id", "provider_task_ids", "result_paths", "completed_at", "error_code"]);
+    const allowed = new Set(["status", "provider_source_id", "provider_task_ids", "result_paths", "completed_at", "error_code", "upload_attempt_id", "upload_started_at", "source_sha256", "upload_review_required_at"]);
     if (!patch || typeof patch !== "object" || Object.keys(patch).some(key => !allowed.has(key))) {
       throw new Error("invalid_fenced_update_patch");
     }
