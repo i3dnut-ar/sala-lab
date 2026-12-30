@@ -15,6 +15,8 @@ Deno.serve(withSupabase({ auth: "secret", cors: "disabled" }, async (_req, ctx) 
     getEnv: name => Deno.env.get(name),
     isTrustedService: () => ctx.authMode === "secret",
     claimBatch: async () => {
+      const { error: quarantineError } = await ctx.supabaseAdmin.rpc("sala_quarantine_expired_separation_uploads");
+      if (quarantineError) throw new Error("recovery_upload_quarantine_failed");
       const { data, error } = await ctx.supabaseAdmin.rpc("sala_claim_separation_recovery_batch", {
         p_batch_size: 10, p_dispatch_lease_seconds: 90,
       });
