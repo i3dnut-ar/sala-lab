@@ -14,6 +14,21 @@ type JobDatabase = {
 };
 type SourceStorage = PrivateStoragePort & { downloadSource(path: string): Promise<Uint8Array> };
 const CHANNELS: ChannelName[] = ["Voz", "Batería", "Bajo", "Resto"];
+
+// These failures are deterministic for the same persisted input and need manual
+// review. Unknown/network/provider HTTP failures remain in their last checkpoint
+// state so the durable reaper can retry them (with its bounded dispatch backoff).
+const TERMINAL_FAILURE_PREFIXES = [
+  "invalid_", "missing_", "provider_task_error:", "provider_task_cancelled",
+  "provider_deleted_checkpoint_incomplete", "provider_deleted_result_missing:",
+  "empty_download:", "invalid_residual_track_count", "separation_job_not_found",
+  "separation_job_not_resumable", "separation_job_stems_invalid",
+];
+function isTerminalFailure(error: unknown): boolean {
+  const code = error instanceof Error ? error.message : "";
+  return TERMINAL_FAILURE_PREFIXES.some(prefix => code.startsWith(prefix));
+}
+
 export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
   lease: SeparationLeasePort & { updateJob(jobId: string, leaseToken: string, patch: Record<string, unknown>): Promise<boolean> };
   provider: ProviderPort; storage: SourceStorage; now?: () => string;
@@ -52,15 +67,11 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
         await fencedUpdate(leaseToken, { status });
       }
     },
-    onCheckpoint: async checkpoint => {
-      if (!leaseToken) throw new Error("separation_lease_not_acquired");
-      const patch: Record<string, unknown> = {};
-      if (checkpoint.providerSourceId) patch.provider_source_id = checkpoint.providerSourceId;
-      if (checkpoint.providerTaskId) patch.provider_task_ids = [checkpoint.providerTaskId];
-      if (checkpoint.resultPaths) patch.result_paths = { ...job.result_paths, ...checkpoint.resultPaths };
-      await fencedUpdate(leaseToken, patch);
+    onFailure: async (token, failure) => {
+      const patch: Record<string, unknown> = { error_code: isTerminalFailure(failure) ? "worker_terminal_failure" : "worker_retryable_failure" };
+      if (isTerminalFailure(failure)) patch.status = "failed";
+      await fencedUpdate(token, patch);
     },
-    onFailure: async (token, _error) => { await fencedUpdate(token, { status: "failed", error_code: "worker_failed" }); },
     onSuccess: async (token, output) => {
       await fencedUpdate(token, { status: "completed", result_paths: output.channels, completed_at: (deps.now ?? (() => new Date().toISOString()))(), error_code: null });
     },
