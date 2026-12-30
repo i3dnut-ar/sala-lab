@@ -2,6 +2,13 @@ name: SALA LAB — preview administrativa
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/lab-worker-durable-reaper
+    paths:
+      - '.github/workflows/sala-lab-admin-preview.yml'
+      - 'admin/recovery.html'
+      - 'config.js'
 
 permissions:
   contents: read
@@ -31,7 +38,7 @@ jobs:
           mkdir -p _site/admin
           cp admin/recovery.html _site/admin/recovery.html
           cp config.js _site/config.js
-          printf '%s\n' 'User-agent: *' 'Disallow: /' > _site/robots.txt
+          printf '%s\\n' 'User-agent: *' 'Disallow: /' > _site/robots.txt
 
       - name: Subir artefacto aislado
         uses: actions/upload-pages-artifact@v3
