@@ -4,7 +4,8 @@ begin;
 alter table public.sala_separation_jobs
   add column if not exists upload_attempt_id uuid,
   add column if not exists upload_started_at timestamptz,
-  add column if not exists source_sha256 text;
+  add column if not exists source_sha256 text,
+  add column if not exists upload_review_required_at timestamptz;
 
 alter table public.sala_separation_jobs
   drop constraint if exists sala_separation_jobs_upload_attempt_pair_check,
@@ -94,6 +95,38 @@ begin
 end;
 $function$;
 
+create index if not exists sala_separation_jobs_uploading_lease_idx
+  on public.sala_separation_jobs (lease_expires_at)
+  where status = 'uploading';
+
+-- A hard runtime termination may leave the row in uploading without executing
+-- the worker's catch/failure hook. Quarantine it after the worker lease expires;
+-- never dispatch it back to the upload path.
+create or replace function public.sala_quarantine_expired_separation_uploads()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  quarantined_count integer;
+begin
+  update public.sala_separation_jobs
+     set status = 'upload_review',
+         error_code = 'upload_outcome_unknown_manual_review',
+         upload_review_required_at = coalesce(upload_review_required_at, clock_timestamp()),
+         updated_at = clock_timestamp()
+   where status = 'uploading'
+     and (lease_token is null or lease_expires_at <= clock_timestamp());
+
+  get diagnostics quarantined_count = row_count;
+  return quarantined_count;
+end;
+$function$;
+
+revoke all on function public.sala_quarantine_expired_separation_uploads() from public, anon, authenticated;
+grant execute on function public.sala_quarantine_expired_separation_uploads() to service_role;
+
 create or replace function public.sala_resolve_separation_upload_review(
   p_job_id uuid,
   p_resolution text,
@@ -146,6 +179,7 @@ begin
          upload_started_at = case when p_resolution = 'source_id_found' then upload_started_at else null end,
          source_sha256 = case when p_resolution = 'source_id_found' then source_sha256 else null end,
          error_code = null,
+         upload_review_required_at = null,
          updated_at = clock_timestamp()
    where id = p_job_id;
 
