@@ -199,3 +199,36 @@ Deno.test("durable recovery full HTTP cycle runs only against fake provider", as
   assert(provider.calls.includes("delete"), "fake provider cleanup should run after persistence");
   assert(lease.activeToken === null, "worker lease should be released");
 });
+
+
+Deno.test("transient worker failures preserve the resumable checkpoint for the reaper", async () => {
+  const db = new FakeDb(), lease = new FakeLease(), storage = new FakeStorage();
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
+  const provider = new class extends FakeProvider {
+    async start() { this.calls.push("start"); throw new Error("lalal_http_503"); }
+  }();
+  let rejected = false;
+  try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
+  catch { rejected = true; }
+  assert(rejected, "transient provider failure should propagate to HTTP handler");
+  assert(db.row.status === "submitted", "transient failure must retain its last resumable status");
+  assert(db.row.error_code === "worker_retryable_failure", "transient failure should be classified for retry");
+  assert(lease.activeToken === null, "lease must be released after transient failure");
+});
+
+Deno.test("deterministic provider task errors become terminal and require review", async () => {
+  const db = new FakeDb(), lease = new FakeLease(), storage = new FakeStorage();
+  db.row.status = "processing";
+  db.row.provider_source_id = "existing-source";
+  db.row.provider_task_ids = ["existing-task"];
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
+  const provider = new class extends FakeProvider {
+    async check() { this.calls.push("check"); throw new Error("provider_task_cancelled"); }
+  }();
+  let rejected = false;
+  try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
+  catch { rejected = true; }
+  assert(rejected, "terminal provider task failure should propagate");
+  assert(db.row.status === "failed", "deterministic provider task failure must be terminal");
+  assert(db.row.error_code === "worker_terminal_failure", "terminal failure should be explicitly classified");
+});
