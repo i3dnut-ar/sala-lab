@@ -232,3 +232,19 @@ Deno.test("deterministic provider task errors become terminal and require review
   assert(db.row.status === "failed", "deterministic provider task failure must be terminal");
   assert(db.row.error_code === "worker_terminal_failure", "terminal failure should be explicitly classified");
 });
+
+
+Deno.test("ambiguous upload failure stops automatic retry to prevent duplicate provider uploads", async () => {
+  const db = new FakeDb(), lease = new FakeLease(), storage = new FakeStorage();
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
+  const provider = new class extends FakeProvider {
+    async upload() { this.calls.push("upload"); throw new Error("network_timeout"); }
+  }();
+  let rejected = false;
+  try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
+  catch { rejected = true; }
+  assert(rejected, "ambiguous upload failure should propagate");
+  assert(db.row.status === "failed", "ambiguous upload outcome must leave automatic recovery path");
+  assert(db.row.error_code === "upload_outcome_unknown_manual_review", "ambiguous upload must require manual reconciliation");
+  assert(lease.activeToken === null, "lease must be released after ambiguous upload");
+});
