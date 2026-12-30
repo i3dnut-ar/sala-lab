@@ -1,4 +1,6 @@
 import { runSeparationJob } from "./worker_service.ts";
+import { createRecoveryReaper, type RecoveryClaim } from "../sala-separation-reaper/recovery_reaper.ts";
+import { createWorkerRequestHandler } from "./worker_handler.ts";
 import type { SeparationLeasePort } from "../sala-separation/leased_worker.ts";
 import type { ProviderPort, PrivateStoragePort } from "../sala-separation/pipeline.ts";
 
@@ -130,4 +132,68 @@ Deno.test("un trabajo pendiente libera lease y continúa desde checkpoints en la
   assert(second.status === "completed", "second slice should finish");
   assert(provider.calls.filter(call => call === "upload").length === 1 && provider.calls.filter(call => call === "start").length === 1, "resume must not repeat upload or submit");
   assert(storage.downloads === 1, "source should only be read in the first slice");
+});
+
+Deno.test("durable recovery full HTTP cycle runs only against fake provider", async () => {
+  const db = new FakeDb(), lease = new FakeLease(), provider = new FakeProvider(), storage = new FakeStorage();
+  db.row.status = "uploaded";
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
+  let dispatchCount = 0;
+  let finalized: [string, string, boolean] | null = null;
+
+  const worker = createWorkerRequestHandler({
+    getEnv: name => ({
+      SALA_LALAL_LIVE_ENABLED: "true",
+      LALAL_AI_LICENSE_KEY: "test-only-not-a-provider-key",
+    })[name],
+    isTrustedService: () => true,
+    run: jobId => runSeparationJob(db as never, jobId, {
+      lease, provider, storage: storage as never,
+      now: () => "2026-12-29T23:00:00.000Z",
+    }),
+  });
+  const reaper = createRecoveryReaper({
+    getEnv: name => ({
+      SALA_WORKER_DISPATCH_ENABLED: "true",
+      SALA_LALAL_LIVE_ENABLED: "true",
+    })[name],
+    isTrustedService: () => true,
+    claimBatch: async (): Promise<RecoveryClaim[]> => [{
+      job_id: JOB,
+      dispatch_token: "00000000-0000-4000-8000-000000000098",
+    }],
+    finish: async (jobId, token, accepted) => {
+      finalized = [jobId, token, accepted];
+      return true;
+    },
+    dispatch: async jobId => {
+      dispatchCount++;
+      const response = await worker(new Request("https://worker.test/functions/v1/sala-separation-worker", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ job_id: jobId }),
+      }));
+      return response.status;
+    },
+  });
+  const response = await reaper(new Request("https://reaper.test/functions/v1/sala-separation-reaper", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  }));
+  const body = await response.json();
+
+  assert(response.status === 200 && body.state === "processed", "reaper should process request");
+  assert(body.claimed === 1 && body.dispatched === 1 && body.failed === 0, "one dispatch should be acknowledged");
+  assert(dispatchCount === 1, "exactly one worker HTTP dispatch expected");
+  assert(JSON.stringify(finalized) === JSON.stringify([
+    JOB, "00000000-0000-4000-8000-000000000098", true,
+  ]), "reservation must be finalized with its fencing token");
+  assert(db.row.status === "completed", "worker should persist completed status");
+  assert(Object.keys(db.row.result_paths).length === 4 && storage.objects.size === 4, "four result channels should persist");
+  assert(db.row.provider_source_id === "source-1", "fake provider source checkpoint should persist");
+  assert(JSON.stringify(db.row.provider_task_ids) === JSON.stringify(["task-1"]), "fake provider task checkpoint should persist");
+  assert(provider.calls.filter(call => call === "download").length === 4, "four fake outputs should download");
+  assert(provider.calls.includes("delete"), "fake provider cleanup should run after persistence");
+  assert(lease.activeToken === null, "worker lease should be released");
 });
