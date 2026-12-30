@@ -3,6 +3,7 @@
 // worker, verifies all four private objects, then removes every temporary object/row.
 import { withSupabase } from "npm:@supabase/server@1";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createRecoveryReaper } from "../sala-separation-reaper/recovery_reaper.ts";
 import { createRecoveryTestHarness, type RecoveryTestFixture } from "./recovery_test_harness.ts";
 
 const LAB_PROJECT_HOST = "vajuymdinxiykycvmvmy.supabase.co";
@@ -88,38 +89,55 @@ Deno.serve(withSupabase({ auth: "secret", cors: "disabled" }, async (req, ctx) =
         throw error;
       }
     },
-    claimFixture: async jobId => {
-      const { data, error } = await ctx.supabaseAdmin.rpc("sala_claim_separation_recovery_fixture", {
-        p_job_id: jobId, p_dispatch_lease_seconds: 90,
+    runReaper: async jobId => {
+      // Reuse the production reaper orchestration with a fixture-only DB claim.
+      // The live project flags are checked as false by the outer harness; these
+      // in-memory values only open the shared pure handler for this isolated test.
+      const reaper = createRecoveryReaper({
+        getEnv: name => ({
+          SALA_WORKER_DISPATCH_ENABLED: "true",
+          SALA_LALAL_LIVE_ENABLED: "true",
+        })[name],
+        isTrustedService: () => true,
+        claimBatch: async () => {
+          const { data, error } = await ctx.supabaseAdmin.rpc("sala_claim_separation_recovery_fixture", {
+            p_job_id: jobId, p_dispatch_lease_seconds: 90,
+          });
+          if (error || !Array.isArray(data) || data.length !== 1) {
+            throw new Error("recovery_fixture_claim_failed");
+          }
+          const token = data[0]?.dispatch_token;
+          if (typeof token !== "string" || !token) throw new Error("recovery_fixture_claim_invalid");
+          return [{ job_id: jobId, dispatch_token: token }];
+        },
+        dispatch: async claimedJobId => {
+          const base = Deno.env.get("SUPABASE_URL");
+          const secret = readDefaultSecret(Deno.env.get("SUPABASE_SECRET_KEYS"));
+          if (!base || !secret || !isLabProject()) throw new Error("recovery_test_dispatch_misconfigured");
+          const endpoint = new URL("/functions/v1/sala-separation-worker-test", base);
+          if (endpoint.protocol !== "https:" || endpoint.hostname !== LAB_PROJECT_HOST) {
+            throw new Error("recovery_test_dispatch_misconfigured");
+          }
+          const response = await fetch(endpoint, {
+            method: "POST", redirect: "error", signal: AbortSignal.timeout(45_000),
+            headers: { apikey: secret, "content-type": "application/json" },
+            body: JSON.stringify({ job_id: claimedJobId }),
+          });
+          return response.status;
+        },
+        finish: async (claimedJobId, token, accepted) => {
+          const { data, error } = await ctx.supabaseAdmin.rpc("sala_finish_separation_recovery_dispatch", {
+            p_job_id: claimedJobId, p_dispatch_token: token, p_accepted: accepted,
+          });
+          if (error) throw new Error("recovery_test_finish_failed");
+          return data === true;
+        },
       });
-      if (error || !Array.isArray(data) || data.length !== 1) {
-        throw new Error("recovery_fixture_claim_failed");
-      }
-      const token = data[0]?.dispatch_token;
-      if (typeof token !== "string" || !token) throw new Error("recovery_fixture_claim_invalid");
-      return token;
-    },
-    dispatch: async jobId => {
-      const base = Deno.env.get("SUPABASE_URL");
-      const secret = readDefaultSecret(Deno.env.get("SUPABASE_SECRET_KEYS"));
-      if (!base || !secret || !isLabProject()) throw new Error("recovery_test_dispatch_misconfigured");
-      const endpoint = new URL("/functions/v1/sala-separation-worker-test", base);
-      if (endpoint.protocol !== "https:" || endpoint.hostname !== LAB_PROJECT_HOST) {
-        throw new Error("recovery_test_dispatch_misconfigured");
-      }
-      const response = await fetch(endpoint, {
-        method: "POST", redirect: "error", signal: AbortSignal.timeout(45_000),
-        headers: { apikey: secret, "content-type": "application/json" },
-        body: JSON.stringify({ job_id: jobId }),
-      });
-      return response.status;
-    },
-    finish: async (jobId, token, accepted) => {
-      const { data, error } = await ctx.supabaseAdmin.rpc("sala_finish_separation_recovery_dispatch", {
-        p_job_id: jobId, p_dispatch_token: token, p_accepted: accepted,
-      });
-      if (error) throw new Error("recovery_test_finish_failed");
-      return data === true;
+      const response = await reaper(new Request(
+        "https://sala-recovery-test.internal/functions/v1/sala-separation-reaper",
+        { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+      ));
+      return { status: response.status, body: await response.json() as unknown };
     },
     verify: async fixture => {
       const { data, error } = await ctx.supabaseAdmin.from("sala_separation_jobs")
