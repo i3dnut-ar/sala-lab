@@ -10,9 +10,7 @@ export type RecoveryTestDependencies = {
   isTrustedService(): boolean;
   isLabProject(): boolean;
   createFixture(): Promise<RecoveryTestFixture>;
-  claimFixture(jobId: string): Promise<string>;
-  dispatch(jobId: string): Promise<number>;
-  finish(jobId: string, token: string, accepted: boolean): Promise<boolean>;
+  runReaper(jobId: string): Promise<{ status: number; body: unknown }>;
   verify(fixture: RecoveryTestFixture): Promise<boolean>;
   cleanup(fixture: RecoveryTestFixture): Promise<void>;
 };
@@ -30,39 +28,31 @@ export function createRecoveryTestHarness(deps: RecoveryTestDependencies) {
     if (deps.getEnv("SALA_RECOVERY_TEST_ENABLED") !== "true") {
       return json(404, { error: "recovery_test_harness_disabled" });
     }
-    // This test must never require or enable either live processing flag.
+    // Real project flags must remain disabled. runReaper uses an isolated in-memory
+    // config for the shared reaper logic; it never changes project environment flags.
     if (deps.getEnv("SALA_WORKER_DISPATCH_ENABLED") === "true" ||
         deps.getEnv("SALA_LALAL_LIVE_ENABLED") === "true") {
       return json(423, { error: "live_processing_flags_must_remain_disabled" });
     }
 
     let fixture: RecoveryTestFixture | undefined;
-    let token: string | undefined;
-    let dispatchFinalized = false;
     let failure: string | undefined;
     let passed = false;
 
     try {
       fixture = await deps.createFixture();
-      token = await deps.claimFixture(fixture.jobId);
-      const status = await deps.dispatch(fixture.jobId);
-      const accepted = status === 200;
-      const finalized = await deps.finish(fixture.jobId, token, accepted);
-      dispatchFinalized = true;
-      if (!finalized) throw new Error("recovery_test_dispatch_reservation_lost");
-      if (!accepted) throw new Error("recovery_test_worker_http_failed");
+      const result = await deps.runReaper(fixture.jobId);
+      const body = result.body && typeof result.body === "object"
+        ? result.body as Record<string, unknown>
+        : {};
+      if (result.status !== 200 || body.state !== "processed" ||
+          body.claimed !== 1 || body.dispatched !== 1 || body.failed !== 0) {
+        throw new Error("recovery_test_reaper_cycle_failed");
+      }
       if (!(await deps.verify(fixture))) throw new Error("recovery_test_output_verification_failed");
       passed = true;
     } catch (error) {
       failure = error instanceof Error ? error.message : "recovery_test_failed";
-      if (fixture && token && !dispatchFinalized) {
-        try {
-          await deps.finish(fixture.jobId, token, false);
-          dispatchFinalized = true;
-        } catch {
-          failure = "recovery_test_dispatch_finalize_failed";
-        }
-      }
     }
 
     let cleanupOk = true;
