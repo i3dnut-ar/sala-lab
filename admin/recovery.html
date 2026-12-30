@@ -25,7 +25,12 @@ button.secondary{background:#292929}button:disabled{opacity:.45}.warn{border-lef
 <p>Ingresá con el usuario autorizado de Supabase Auth.</p>
 <label for="email">Email</label><input id="email" type="email" autocomplete="username">
 <label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password">
-<button id="signIn">Ingresar</button><p id="loginMsg" role="status"></p>
+<button id="signIn">Ingresar</button><button id="requestReset" class="secondary" type="button">Recuperar contraseña</button><p id="loginMsg" role="status"></p>
+</section>
+<section id="resetPassword" class="panel hidden">
+<h2>Crear nueva contraseña</h2><p>Ingresá una contraseña nueva para tu cuenta de SALA LAB.</p>
+<label for="newPassword">Nueva contraseña</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8">
+<button id="savePassword">Guardar contraseña</button><p id="resetMsg" role="status"></p>
 </section>
 <section id="queue" class="hidden">
 <div class="panel"><div id="identity" class="meta"></div><button id="refresh" class="secondary">Actualizar casos</button><button id="signOut" class="secondary">Cerrar sesión</button><p id="status" role="status"></p></div>
@@ -68,6 +73,9 @@ function renderJob(job){
 async function loadJobs(){setStatus("Consultando cola…");$("jobs").replaceChildren();try{const data=await call("list");$("identity").textContent="Sesión administrativa: "+data.actor_id;if(!data.jobs.length){$("jobs").textContent="No hay uploads pendientes de revisión.";setStatus("Cola vacía","ok");return}for(const job of data.jobs)$("jobs").append(renderJob(job));setStatus(data.jobs.length+" caso(s) pendiente(s).");}catch(e){setStatus(e.message,"error");}}
 async function showSession(session){const logged=!!session;$("login").classList.toggle("hidden",logged);$("queue").classList.toggle("hidden",!logged);if(logged)await loadJobs();}
 $("signIn").addEventListener("click",async()=>{const {error}=await supabase.auth.signInWithPassword({email:$("email").value,password:$("password").value});$("loginMsg").textContent=error?.message||"";if(!error)await showSession((await supabase.auth.getSession()).data.session);});
+$("requestReset").addEventListener("click",async()=>{const email=$("email").value.trim();if(!email){$("loginMsg").textContent="Ingresá tu email para recibir el enlace de recuperación.";return;}const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});$("loginMsg").textContent=error?error.message:"Si la cuenta existe, recibirás un email con el enlace para crear una nueva contraseña.";$("loginMsg").className=error?"error":"ok";});
+$("savePassword").addEventListener("click",async()=>{const password=$("newPassword").value;if(password.length<8){$("resetMsg").textContent="La contraseña debe tener al menos 8 caracteres.";return;}const {error}=await supabase.auth.updateUser({password});$("resetMsg").textContent=error?.message||"Contraseña actualizada. Ingresando…";if(!error){$("newPassword").value="";await showSession((await supabase.auth.getSession()).data.session);}});
+supabase.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){$("login").classList.add("hidden");$("queue").classList.add("hidden");$("resetPassword").classList.remove("hidden");return;}if(event==="SIGNED_OUT")$("resetPassword").classList.add("hidden");showSession(session);});
 $("refresh").addEventListener("click",loadJobs);
 $("signOut").addEventListener("click",async()=>{await supabase.auth.signOut();await showSession(null);});
 supabase.auth.onAuthStateChange((_event,session)=>{showSession(session)});
