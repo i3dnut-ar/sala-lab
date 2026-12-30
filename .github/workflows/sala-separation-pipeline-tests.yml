@@ -31,6 +31,7 @@ on:
     paths:
       - "supabase/functions/sala-separation/**"
       - "supabase/functions/sala-separation-worker/**"
+      - "supabase/functions/sala-separation-worker-test/**"
       - "supabase/functions/sala-separation-reaper/**"
       - "supabase/migrations/**"
       - "supabase/snippets/**"
