@@ -5,6 +5,7 @@ type SeparationJob = {
   id: string; status: string; source_bucket: string; source_path: string; source_duration_seconds: number;
   requested_stems: string[]; idempotency_key: string; provider_source_id: string | null;
   provider_task_ids: unknown; result_paths: Record<string, string>;
+  upload_attempt_id: string | null; upload_started_at: string | null; source_sha256: string | null;
 };
 type JobDatabase = {
   from(table: string): {
@@ -34,7 +35,7 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
   provider: ProviderPort; storage: SourceStorage; now?: () => string;
 }) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) throw new Error("invalid_job_id");
-  const { data: job, error } = await db.from("sala_separation_jobs").select("id,status,source_bucket,source_path,source_duration_seconds,requested_stems,idempotency_key,provider_source_id,provider_task_ids,result_paths").eq("id", jobId).maybeSingle();
+  const { data: job, error } = await db.from("sala_separation_jobs").select("id,status,source_bucket,source_path,source_duration_seconds,requested_stems,idempotency_key,provider_source_id,provider_task_ids,result_paths,upload_attempt_id,upload_started_at,source_sha256").eq("id", jobId).maybeSingle();
   if (error || !job) throw new Error("separation_job_not_found");
   const resumable = new Set(["authorized", "uploaded", "submitted", "processing", "downloading", "persisted", "provider_deleted"]);
   if (!resumable.has(job.status) || job.source_bucket !== "ensayos-privado") throw new Error("separation_job_not_resumable");
@@ -58,13 +59,16 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
   const result = await runLeasedSeparationWorker({
     jobId, filename, stems: job.requested_stems as ("vocals" | "drum" | "bass")[],
     idempotencyKey: job.idempotency_key, pollIntervalMs: 1_500, maxPollAttempts: 12,
-    checkpoint: { providerSourceId: job.provider_source_id, providerTaskId, providerDeleted: job.status === "provider_deleted", sourceDurationSeconds: job.source_duration_seconds, resultPaths: savedPaths },
+    checkpoint: { providerSourceId: job.provider_source_id, providerTaskId, providerDeleted: job.status === "provider_deleted", sourceDurationSeconds: job.source_duration_seconds, resultPaths: savedPaths, ...(job.upload_attempt_id ? { uploadAttemptId: job.upload_attempt_id } : {}), ...(job.upload_started_at ? { uploadStartedAt: job.upload_started_at } : {}), ...(job.source_sha256 ? { sourceSha256: job.source_sha256 } : {}) },
     onCheckpoint: async checkpoint => {
       if (!leaseToken) throw new Error("separation_lease_not_acquired");
       const patch: Record<string, unknown> = {};
       if (checkpoint.providerSourceId) patch.provider_source_id = checkpoint.providerSourceId;
       if (checkpoint.providerTaskId) patch.provider_task_ids = [checkpoint.providerTaskId];
       if (checkpoint.resultPaths) patch.result_paths = { ...savedPaths, ...checkpoint.resultPaths };
+      if (checkpoint.uploadAttemptId) patch.upload_attempt_id = checkpoint.uploadAttemptId;
+      if (checkpoint.uploadStartedAt) patch.upload_started_at = checkpoint.uploadStartedAt;
+      if (checkpoint.sourceSha256) patch.source_sha256 = checkpoint.sourceSha256;
       await fencedUpdate(leaseToken, patch);
     },
     loadSource: () => deps.storage.downloadSource(job.source_path),
@@ -86,7 +90,8 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
         error_code: uploadOutcomeUnknown ? "upload_outcome_unknown_manual_review" :
           terminal ? "worker_terminal_failure" : "worker_retryable_failure",
       };
-      if (terminal) patch.status = "failed";
+      if (uploadOutcomeUnknown) patch.status = "upload_review";
+      else if (terminal) patch.status = "failed";
       await fencedUpdate(token, patch);
     },
     onSuccess: async (token, output) => {
