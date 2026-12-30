@@ -172,13 +172,13 @@ begin
   -- Require a cool-off after the lease expired and a documented external evidence
   -- reference before an operator can authorize another upload.
   if p_resolution = 'confirmed_not_uploaded' then
-    if current_job.lease_expires_at is null
-       or current_job.lease_expires_at > clock_timestamp() - interval '15 minutes'
+    if (current_job.lease_token is not null and
+        (current_job.lease_expires_at is null or current_job.lease_expires_at > clock_timestamp() - interval '15 minutes'))
        or current_job.upload_review_required_at is null
        or current_job.upload_review_required_at > clock_timestamp() - interval '15 minutes' then
       raise exception 'upload_review_cooldown_not_elapsed' using errcode = '55000';
     end if;
-    if p_note !~ '(^|[\n ])Evidence reference: [^[:space:]]{3,}' then
+    if p_note not like 'Evidence reference: %' then
       raise exception 'provider_evidence_reference_required' using errcode = '22023';
     end if;
   end if;
