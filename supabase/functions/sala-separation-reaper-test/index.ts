@@ -90,6 +90,8 @@ Deno.serve(withSupabase({ auth: "secret", cors: "disabled" }, async (req, ctx) =
       }
     },
     runReaper: async jobId => {
+      let workerStatus: number | null = null;
+      let workerError: string | null = null;
       // Reuse the production reaper orchestration with a fixture-only DB claim.
       // The live project flags are checked as false by the outer harness; these
       // in-memory values only open the shared pure handler for this isolated test.
@@ -123,6 +125,11 @@ Deno.serve(withSupabase({ auth: "secret", cors: "disabled" }, async (req, ctx) =
             headers: { apikey: secret, "content-type": "application/json" },
             body: JSON.stringify({ job_id: claimedJobId }),
           });
+          workerStatus = response.status;
+          const payload: unknown = await response.json().catch(() => null);
+          if (payload && typeof payload === "object" && typeof (payload as Record<string, unknown>).error === "string") {
+            workerError = (payload as Record<string, unknown>).error as string;
+          }
           return response.status;
         },
         finish: async (claimedJobId, token, accepted) => {
@@ -137,7 +144,11 @@ Deno.serve(withSupabase({ auth: "secret", cors: "disabled" }, async (req, ctx) =
         "https://sala-recovery-test.internal/functions/v1/sala-separation-reaper",
         { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
       ));
-      return { status: response.status, body: await response.json() as unknown };
+      const body = await response.json() as Record<string, unknown>;
+      return {
+        status: response.status,
+        body: { ...body, worker_status: workerStatus, worker_error: workerError },
+      };
     },
     verify: async fixture => {
       const { data, error } = await ctx.supabaseAdmin.from("sala_separation_jobs")
