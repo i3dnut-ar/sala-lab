@@ -50,8 +50,9 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
   const fencedUpdate = async (token: string, values: Record<string, unknown>) => {
     if (!(await deps.lease.updateJob(jobId, token, values))) throw new Error("separation_lease_lost");
   };
+  let lastPersistedStatus = job.status;
   const statusByEvent: Partial<Record<PipelineEvent["state"], string>> = {
-    uploaded: "uploaded", submitted: "submitted", processing: "processing", downloading: "downloading",
+    uploading: "uploading", uploaded: "uploaded", submitted: "submitted", processing: "processing", downloading: "downloading",
     persisted: "persisted", provider_deleted: "provider_deleted",
   };
   const result = await runLeasedSeparationWorker({
@@ -65,11 +66,19 @@ export async function runSeparationJob(db: JobDatabase, jobId: string, deps: {
       if (status) {
         if (!leaseToken) throw new Error("separation_lease_not_acquired");
         await fencedUpdate(leaseToken, { status });
+        lastPersistedStatus = status;
       }
     },
     onFailure: async (token, failure) => {
-      const patch: Record<string, unknown> = { error_code: isTerminalFailure(failure) ? "worker_terminal_failure" : "worker_retryable_failure" };
-      if (isTerminalFailure(failure)) patch.status = "failed";
+      // LALAL upload has no documented idempotency key. If execution fails while
+      // upload outcome is unknown, stop automatic retries to avoid duplicate uploads.
+      const uploadOutcomeUnknown = lastPersistedStatus === "uploading";
+      const terminal = uploadOutcomeUnknown || isTerminalFailure(failure);
+      const patch: Record<string, unknown> = {
+        error_code: uploadOutcomeUnknown ? "upload_outcome_unknown_manual_review" :
+          terminal ? "worker_terminal_failure" : "worker_retryable_failure",
+      };
+      if (terminal) patch.status = "failed";
       await fencedUpdate(token, patch);
     },
     onSuccess: async (token, output) => {
