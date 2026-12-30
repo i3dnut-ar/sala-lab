@@ -1,6 +1,7 @@
 // SALA LAB — administrative resolution of ambiguous provider uploads.
 // User JWT required; privileged database operations stay server-side.
 import { withSupabase } from "npm:@supabase/server@1";
+import { isConfiguredAdmin, validateResolutionInput } from "./review_admin_validation.ts";
 
 const allowedOrigins = new Set([
   "https://i3dnut-ar.github.io",
@@ -18,19 +19,6 @@ const reply = (status: number, body: Record<string, unknown>, origin: string | n
     status,
     headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
-const uuid = (value: unknown): value is string =>
-  typeof value === "string" &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-const clean = (value: unknown, max: number): value is string =>
-  typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
-
-function configuredAdmins(raw: string | undefined): Set<string> {
-  return new Set((raw ?? "").split(",").map(value => value.trim().toLowerCase()).filter(uuid));
-}
-function isConfiguredAdmin(userId: unknown, raw: string | undefined): userId is string {
-  return uuid(userId) && configuredAdmins(raw).has(userId.toLowerCase());
-}
-
 Deno.serve(withSupabase({ auth: "user", cors: "disabled" }, async (req, ctx) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") {
@@ -64,27 +52,14 @@ Deno.serve(withSupabase({ auth: "user", cors: "disabled" }, async (req, ctx) => 
   }
 
   if (body.action === "resolve") {
-    const jobId = body.job_id;
-    const resolution = body.resolution;
-    const note = body.note;
-    const evidenceReference = body.evidence_reference;
-    if (!uuid(jobId) || !clean(note, 800) || !clean(evidenceReference, 160)) {
-      return reply(400, { error: "invalid_resolution_input" }, origin);
-    }
-    if (resolution !== "source_id_found" && resolution !== "confirmed_not_uploaded") {
-      return reply(400, { error: "invalid_resolution" }, origin);
-    }
-    let providerSourceId: string | null = null;
-    if (resolution === "source_id_found") {
-      if (!clean(body.provider_source_id, 240)) return reply(400, { error: "provider_source_id_required" }, origin);
-      providerSourceId = body.provider_source_id.trim();
-    } else {
-      if (body.confirmation !== "CONFIRMAR QUE LALAL.AI NO RECIBIÓ EL ARCHIVO") {
-        return reply(400, { error: "explicit_provider_confirmation_required" }, origin);
-      }
-    }
-
-    const auditNote = `Evidence reference: ${evidenceReference.trim()}\nOperator note: ${note.trim()}`;
+    const validationError = validateResolutionInput(body);
+    if (validationError) return reply(400, { error: validationError }, origin);
+    const jobId = body.job_id as string;
+    const resolution = body.resolution as "source_id_found" | "confirmed_not_uploaded";
+    const note = (body.note as string).trim();
+    const evidenceReference = (body.evidence_reference as string).trim();
+    const providerSourceId = resolution === "source_id_found" ? (body.provider_source_id as string).trim() : null;
+    const auditNote = `Evidence reference: ${evidenceReference}\nOperator note: ${note}`;
     const { data, error } = await db.rpc("sala_resolve_separation_upload_review", {
       p_job_id: jobId,
       p_resolution: resolution,
