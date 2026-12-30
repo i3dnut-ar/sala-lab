@@ -63,7 +63,7 @@ begin
 
   if p_patch - array[
     'status','provider_source_id','provider_task_ids','result_paths','completed_at',
-    'error_code','upload_attempt_id','upload_started_at','source_sha256'
+    'error_code','upload_attempt_id','upload_started_at','source_sha256','upload_review_required_at'
   ]::text[] <> '{}'::jsonb then
     raise exception 'fenced_update_field_not_allowed' using errcode = '22023';
   end if;
@@ -85,6 +85,7 @@ begin
          upload_attempt_id = case when p_patch ? 'upload_attempt_id' then nullif(p_patch->>'upload_attempt_id','null')::uuid else upload_attempt_id end,
          upload_started_at = case when p_patch ? 'upload_started_at' then nullif(p_patch->>'upload_started_at','null')::timestamptz else upload_started_at end,
          source_sha256 = case when p_patch ? 'source_sha256' then nullif(p_patch->>'source_sha256','null') else source_sha256 end,
+         upload_review_required_at = case when p_patch ? 'upload_review_required_at' then nullif(p_patch->>'upload_review_required_at','null')::timestamptz else upload_review_required_at end,
          updated_at = clock_timestamp()
    where id = p_job_id
      and lease_token = p_lease_token
