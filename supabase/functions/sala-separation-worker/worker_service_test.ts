@@ -8,11 +8,11 @@ const JOB = "00000000-0000-4000-8000-000000000099";
 const job = {
   id: JOB, status: "authorized", source_bucket: "ensayos-privado", source_path: "ensayos/source.m4a",
   source_duration_seconds: 20, requested_stems: ["vocals", "drum", "bass"], idempotency_key: "00000000-0000-4000-8000-000000000001",
-  provider_source_id: null, provider_task_ids: [], result_paths: {},
+  provider_source_id: null, provider_task_ids: [], result_paths: {}, upload_attempt_id: null, upload_started_at: null, source_sha256: null,
 };
 function assert(value: unknown, message: string): asserts value { if (!value) throw new Error(message); }
 class FakeDb {
-  row: { id: string; status: string; source_bucket: string; source_path: string; source_duration_seconds: number; requested_stems: string[]; idempotency_key: string; provider_source_id: string | null; provider_task_ids: unknown; result_paths: Record<string, string>; error_code?: string } = structuredClone(job);
+  row: { id: string; status: string; source_bucket: string; source_path: string; source_duration_seconds: number; requested_stems: string[]; idempotency_key: string; provider_source_id: string | null; provider_task_ids: unknown; result_paths: Record<string, string>; error_code?: string; upload_attempt_id: string | null; upload_started_at: string | null; source_sha256: string | null } = structuredClone(job);
   updates: Record<string, unknown>[] = [];
   from() {
     return {
@@ -244,7 +244,15 @@ Deno.test("ambiguous upload failure stops automatic retry to prevent duplicate p
   try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
   catch { rejected = true; }
   assert(rejected, "ambiguous upload failure should propagate");
-  assert(db.row.status === "failed", "ambiguous upload outcome must leave automatic recovery path");
+  assert(db.row.status === "upload_review", "ambiguous upload must be quarantined outside automatic recovery");
   assert(db.row.error_code === "upload_outcome_unknown_manual_review", "ambiguous upload must require manual reconciliation");
+  assert(typeof db.row.upload_attempt_id === "string" && /^[0-9a-f-]{36}$/i.test(db.row.upload_attempt_id), "upload attempt id must be persisted before network upload");
+  assert(typeof db.row.upload_started_at === "string", "upload start timestamp must be persisted before network upload");
+  assert(typeof db.row.source_sha256 === "string" && /^[0-9a-f]{64}$/.test(db.row.source_sha256), "source SHA-256 must be persisted before network upload");
   assert(lease.activeToken === null, "lease must be released after ambiguous upload");
+  let retryRejected = false;
+  try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
+  catch (error) { retryRejected = error instanceof Error && error.message === "separation_job_not_resumable"; }
+  assert(retryRejected, "quarantined upload must not be retried automatically");
+  assert(provider.calls.filter(call => call === "upload").length === 1, "ambiguous upload must never be duplicated by worker retry");
 });
