@@ -30,6 +30,19 @@ export type PipelineOutput =
   | { status: "completed"; sourceId: string; taskId: string; channels: Record<ChannelName, string>; sourceDurationSeconds: number };
 const CHANNEL_BY_STEM: Record<StemName, ChannelName> = { vocals: "Voz", drum: "Batería", bass: "Bajo" };
 const PATH_BY_CHANNEL: Record<ChannelName, string> = { "Voz": "voz", "Batería": "bateria", "Bajo": "bajo", "Resto": "resto" };
+function audioContentType(filename: string): string {
+  const extension = filename.toLowerCase().split(".").pop() ?? "";
+  const types: Record<string, string> = {
+    aac: "audio/aac",
+    m4a: "audio/mp4",
+    mp3: "audio/mpeg",
+    mp4: "audio/mp4",
+    ogg: "audio/ogg",
+    wav: "audio/wav",
+    webm: "audio/webm",
+  };
+  return types[extension] ?? "audio/mpeg";
+}
 async function emit(input: PipelineInput, state: PipelineState, detail?: string, progress?: number) {
   await input.onEvent?.({ state, ...(detail ? { detail } : {}), ...(progress !== undefined ? { progress } : {}) });
 }
@@ -118,7 +131,7 @@ export async function runSeparationPipeline(input: PipelineInput, provider: Prov
       if (!bytes.length) throw new Error(`empty_download:${channel}`);
       const path = `separaciones/${input.jobId}/${PATH_BY_CHANNEL[channel]}.audio`;
       await input.assertLease?.();
-      await storage.put(path, bytes, "application/octet-stream");
+      await storage.put(path, bytes, audioContentType(input.filename));
       await input.assertLease?.();
       if (!(await storage.exists(path))) throw new Error(`storage_verification_failed:${channel}`);
       paths[channel] = path;
