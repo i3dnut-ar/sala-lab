@@ -47,7 +47,11 @@ export function createRecoveryTestHarness(deps: RecoveryTestDependencies) {
         : {};
       if (result.status !== 200 || body.state !== "processed" ||
           body.claimed !== 1 || body.dispatched !== 1 || body.failed !== 0) {
-        throw new Error("recovery_test_reaper_cycle_failed");
+        const workerError = typeof body.worker_error === "string" ? body.worker_error : null;
+        const workerStatus = typeof body.worker_status === "number" ? body.worker_status : null;
+        throw new Error(workerError
+          ? `recovery_test_worker_failed:${workerStatus ?? "unknown"}:${workerError}`
+          : "recovery_test_reaper_cycle_failed");
       }
       if (!(await deps.verify(fixture))) throw new Error("recovery_test_output_verification_failed");
       passed = true;
