@@ -40,6 +40,7 @@ class FakeLease implements SeparationLeasePort {
 }
 class FakeProvider implements ProviderPort {
   calls: string[] = [];
+  downloads = 0;
   onUpload?: () => void;
   pending = false;
   async upload() { this.calls.push("upload"); this.onUpload?.(); return { sourceId: "source-1" }; }
@@ -53,7 +54,7 @@ class FakeProvider implements ProviderPort {
     { type: "stem" as const, label: "bass", url: "https://media.test/b" },
     { type: "back" as const, label: "back", url: "https://media.test/r" },
   ] }; }
-  async download() { return new Uint8Array([1,2,3]); }
+  async download() { this.downloads++; return new Uint8Array([1,2,3]); }
   async delete() { this.calls.push("delete"); }
 }
 class FakeStorage implements PrivateStoragePort {
@@ -193,7 +194,7 @@ Deno.test("durable recovery full HTTP cycle runs only against fake provider", as
   assert(Object.keys(db.row.result_paths).length === 4 && storage.objects.size === 4, "four result channels should persist");
   assert(db.row.provider_source_id === "source-1", "fake provider source checkpoint should persist");
   assert(JSON.stringify(db.row.provider_task_ids) === JSON.stringify(["task-1"]), "fake provider task checkpoint should persist");
-  assert(provider.calls.filter(call => call === "download").length === 4, "four fake outputs should download");
+  assert(provider.downloads === 4, "four fake outputs should download");
   assert(provider.calls.includes("delete"), "fake provider cleanup should run after persistence");
   assert(lease.activeToken === null, "worker lease should be released");
 });
