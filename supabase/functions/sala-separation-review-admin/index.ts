@@ -28,7 +28,7 @@ Deno.serve(withSupabase({ auth: "user", cors: "disabled" }, async (req, ctx) => 
   if (req.method !== "POST") return reply(405, { error: "method_not_allowed" }, origin);
   if (origin && !allowedOrigins.has(origin)) return reply(403, { error: "origin_not_allowed" }, origin);
 
-  const actorId = ctx.userClaims?.sub;
+  const actorId = ctx.userClaims?.id;
   const adminIds = Deno.env.get("SALA_REVIEW_ADMIN_USER_IDS");
   if (!adminIds) return reply(503, { error: "admin_allowlist_not_configured" }, origin);
   if (!isConfiguredAdmin(actorId, adminIds)) return reply(403, { error: "admin_access_required" }, origin);
