@@ -71,14 +71,46 @@ function renderJob(job){
  return card;
 }
 async function loadJobs(){setStatus("Consultando cola…");$("jobs").replaceChildren();try{const data=await call("list");$("identity").textContent="Sesión administrativa: "+data.actor_id;if(!data.jobs.length){$("jobs").textContent="No hay uploads pendientes de revisión.";setStatus("Cola vacía","ok");return}for(const job of data.jobs)$("jobs").append(renderJob(job));setStatus(data.jobs.length+" caso(s) pendiente(s).");}catch(e){setStatus(e.message,"error");}}
-async function showSession(session){const logged=!!session;$("login").classList.toggle("hidden",logged);$("queue").classList.toggle("hidden",!logged);if(logged)await loadJobs();}
-$("signIn").addEventListener("click",async()=>{const {error}=await supabase.auth.signInWithPassword({email:$("email").value,password:$("password").value});$("loginMsg").textContent=error?.message||"";if(!error)await showSession((await supabase.auth.getSession()).data.session);});
+let activeSessionId=null;
+async function showSession(session,{refresh=false}={}){
+ const logged=!!session;
+ const resetVisible=!$("resetPassword").classList.contains("hidden");
+ if(!logged){
+  activeSessionId=null;
+  $("login").classList.remove("hidden");
+  $("queue").classList.add("hidden");
+  return;
+ }
+ if(resetVisible) return;
+ $("login").classList.add("hidden");
+ $("resetPassword").classList.add("hidden");
+ $("queue").classList.remove("hidden");
+ const sessionId=session.user?.id||null;
+ if(refresh||sessionId!==activeSessionId){
+  activeSessionId=sessionId;
+  await loadJobs();
+ }
+}
+$("signIn").addEventListener("click",async()=>{const btn=$("signIn"),msg=$("loginMsg");btn.disabled=true;msg.textContent="Ingresando…";msg.className="";try{const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;msg.textContent="Autenticación correcta. Cargando cola…";msg.className="ok";}catch(e){msg.textContent=e.message||"No se pudo iniciar sesión.";msg.className="error";}finally{btn.disabled=false;}});
 $("requestReset").addEventListener("click",async()=>{const email=$("email").value.trim();if(!email){$("loginMsg").textContent="Ingresá tu email para recibir el enlace de recuperación.";return;}const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});$("loginMsg").textContent=error?error.message:"Si la cuenta existe, recibirás un email con el enlace para crear una nueva contraseña.";$("loginMsg").className=error?"error":"ok";});
-$("savePassword").addEventListener("click",async()=>{const password=$("newPassword").value;if(password.length<8){$("resetMsg").textContent="La contraseña debe tener al menos 8 caracteres.";return;}const {error}=await supabase.auth.updateUser({password});$("resetMsg").textContent=error?.message||"Contraseña actualizada. Ingresando…";if(!error){$("newPassword").value="";await showSession((await supabase.auth.getSession()).data.session);}});
-supabase.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){$("login").classList.add("hidden");$("queue").classList.add("hidden");$("resetPassword").classList.remove("hidden");return;}if(event==="SIGNED_OUT")$("resetPassword").classList.add("hidden");showSession(session);});
+$("savePassword").addEventListener("click",async()=>{const btn=$("savePassword"),password=$("newPassword").value;btn.disabled=true;if(password.length<8){$("resetMsg").textContent="La contraseña debe tener al menos 8 caracteres.";btn.disabled=false;return;}try{const {error}=await supabase.auth.updateUser({password});if(error)throw error;$("newPassword").value="";$("resetMsg").textContent="Contraseña actualizada. Ingresando…";$("resetMsg").className="ok";$("resetPassword").classList.add("hidden");const {data}=await supabase.auth.getSession();await showSession(data.session,{refresh:true});}catch(e){$("resetMsg").textContent=e.message||"No se pudo actualizar la contraseña.";$("resetMsg").className="error";}finally{btn.disabled=false;}});
+supabase.auth.onAuthStateChange((event,session)=>{
+ if(event==="PASSWORD_RECOVERY"){
+  $("login").classList.add("hidden");
+  $("queue").classList.add("hidden");
+  $("resetPassword").classList.remove("hidden");
+  return;
+ }
+ if(event==="SIGNED_OUT"){
+  $("resetPassword").classList.add("hidden");
+  activeSessionId=null;
+ }
+ // Defer Supabase calls until after its auth callback has returned.
+ queueMicrotask(()=>{void showSession(session,{refresh:event==="SIGNED_IN"});});
+});
 $("refresh").addEventListener("click",loadJobs);
-$("signOut").addEventListener("click",async()=>{await supabase.auth.signOut();await showSession(null);});
-supabase.auth.onAuthStateChange((_event,session)=>{showSession(session)});
-const session=(await supabase.auth.getSession()).data.session;await showSession(session);
+$("signOut").addEventListener("click",async()=>{const btn=$("signOut");btn.disabled=true;try{const {error}=await supabase.auth.signOut();if(error)throw error;}catch(e){setStatus(e.message||"No se pudo cerrar sesión.","error");}finally{btn.disabled=false;}});
+const {data:{session}}=await supabase.auth.getSession();
+await showSession(session);
 </script>
 </body></html>
