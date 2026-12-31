@@ -84,7 +84,7 @@ Deno.test("invalid fixture paths are never sent to Storage and reservation is re
   if (removeCalls !== 0 || finishArgs[2] !== false || finishArgs[3] !== "fixture_paths_invalid" || body.failed !== 1) throw new Error("invalid path was not safely retained");
 });
 
-Deno.test("Storage failure releases the claim for a later retry and preserves the job", async () => {
+Deno.test("Storage failure is recorded and the database keeps the lease for bounded retry", async () => {
   let finishArgs: unknown[] = [];
   const deps = {
     ...base(),
@@ -93,7 +93,11 @@ Deno.test("Storage failure releases the claim for a later retry and preserves th
   };
   const response = await createFixtureReaper(deps)(request());
   const body = await response.json();
-  if (finishArgs[2] !== false || body.failed !== 1) throw new Error("failed cleanup was not made retryable");
+  if (finishArgs[2] !== false ||
+      finishArgs[3] !== "fixture_storage_cleanup_failed" ||
+      body.failed !== 1) {
+    throw new Error("Storage failure was not recorded for lease-bounded retry");
+  }
 });
 
 Deno.test("failed database finalization is reported even after Storage cleanup", async () => {
