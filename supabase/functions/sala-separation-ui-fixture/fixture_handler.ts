@@ -99,7 +99,7 @@ export function createFixtureHttpHandler({ admin, env, now = () => new Date(), r
       const { error: reservationError } = await admin.from("sala_separation_jobs").insert({
         id: jobId, ensayo_id: ensayoId, owner_device_id: deviceId, idempotency_key: key, source_bucket: BUCKET,
         source_path: `ui-fixture/${jobId}/generated.wav`, source_duration_seconds: 2, requested_stems: ["vocals", "drum", "bass"],
-        provider: "lalal_ai", status: "uploading", estimated_api_minutes: 0, actual_api_minutes: 0,
+        provider: "lalal_ai", status: "uploading", estimated_api_minutes: 0.001, actual_api_minutes: 0,
         result_paths: paths, recovery_test_fixture: true,
       });
       if (reservationError) {
@@ -116,14 +116,12 @@ export function createFixtureHttpHandler({ admin, env, now = () => new Date(), r
         return json(409, { error: "fixture_idempotency_reservation_conflict" }, origin);
       }
 
-      let uploadedCount = 0;
       try {
         const frequencies = [220, 330, 440, 550];
         for (let i = 0; i < CHANNELS.length; i++) {
           const path = allPaths[i];
           const { error } = await admin.storage.from(BUCKET).upload(path, createToneFixtureWav(frequencies[i]), { contentType: "audio/wav", upsert: false });
           if (error) throw new Error("fixture_storage_write_failed");
-          uploadedCount++;
         }
         const { error } = await admin.from("sala_separation_jobs").update({
           status: "completed", completed_at: now().toISOString(),
@@ -131,6 +129,12 @@ export function createFixtureHttpHandler({ admin, env, now = () => new Date(), r
           .eq("recovery_test_fixture", true).eq("status", "uploading");
         if (error) throw new Error("fixture_job_finalize_failed");
       } catch (error) {
+        // A failed finalize response may be ambiguous: the DB could have committed
+        // completed before the connection was lost. Preserve both row and objects;
+        // the next idempotent request will inspect the durable status safely.
+        if (error instanceof Error && error.message === "fixture_job_finalize_failed") {
+          return json(500, { error: "fixture_job_finalize_failed" }, origin);
+        }
         const cleanup = await cleanupFixtureResources(allPaths,
           values => admin.storage.from(BUCKET).remove(values),
           async () => await admin.from("sala_separation_jobs").delete()
