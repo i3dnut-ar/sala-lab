@@ -91,10 +91,11 @@ begin
     return affected = 1;
   end if;
 
+  -- Keep the current fencing token and lease until it expires. This provides
+  -- bounded retry backoff (normally 300 seconds) instead of allowing the next
+  -- one-minute Cron tick to immediately reclaim a persistent Storage failure.
   update public.sala_separation_jobs
-     set fixture_cleanup_token = null,
-         fixture_cleanup_lease_expires_at = null,
-         fixture_cleanup_last_error = coalesce(p_error_code, 'fixture_cleanup_failed'),
+     set fixture_cleanup_last_error = coalesce(p_error_code, 'fixture_cleanup_failed'),
          updated_at = clock_timestamp()
    where id = p_job_id
      and recovery_test_fixture is true
