@@ -55,12 +55,20 @@ Deno.test("idempotency reuses only a completed fixture for the same ensayo and d
     id: JOB, ensayo_id: "ABCDEFGHIJKLMNOP", owner_device_id: DEVICE,
     status: "completed", recovery_test_fixture: true, result_paths: paths,
   };
-  assert(classifyExistingFixture(job, job.ensayo_id, DEVICE).kind === "reuse", "same fixture should be reused");
-  assert(classifyExistingFixture(job, "QRSTUVWXYZABCDEF", DEVICE).kind === "conflict", "different ensayo must conflict");
-  assert(classifyExistingFixture(job, job.ensayo_id, "cel-00000000000000000000").kind === "conflict", "different device must conflict");
-  assert(classifyExistingFixture({ ...job, status: "processing" }, job.ensayo_id, DEVICE).kind === "conflict", "non-completed job must conflict");
-  assert(classifyExistingFixture({ ...job, recovery_test_fixture: false }, job.ensayo_id, DEVICE).kind === "conflict", "non-fixture job must conflict");
-  assert(classifyExistingFixture({ ...job, result_paths: { ...paths, Extra: "outside" } }, job.ensayo_id, DEVICE).kind === "conflict", "invalid paths must conflict");
+  assert(classifyExistingFixture(job, job.ensayo_id, DEVICE, Date.parse("2026-12-31T12:00:00Z"), 15 * 60 * 1000).kind === "reuse", "same fixture should be reused");
+  assert(classifyExistingFixture(job, "QRSTUVWXYZABCDEF", DEVICE, Date.parse("2026-12-31T12:00:00Z"), 15 * 60 * 1000).kind === "conflict", "different ensayo must conflict");
+  assert(classifyExistingFixture(job, job.ensayo_id, "cel-00000000000000000000", Date.parse("2026-12-31T12:00:00Z"), 15 * 60 * 1000).kind === "conflict", "different device must conflict");
+  assert(classifyExistingFixture({ ...job, status: "processing" }, job.ensayo_id, DEVICE, Date.parse("2026-12-31T12:00:00Z"), 15 * 60 * 1000).kind === "conflict", "non-completed job must conflict");
+  assert(classifyExistingFixture({ ...job, recovery_test_fixture: false }, job.ensayo_id, DEVICE, Date.parse("2026-12-31T12:00:00Z"), 15 * 60 * 1000).kind === "conflict", "non-fixture job must conflict");
+  assert(classifyExistingFixture({ ...job, result_paths: { ...paths, Extra: "outside" } }, job.ensayo_id, DEVICE, Date.parse("2026-12-31T12:00:00Z"), 15 * 60 * 1000).kind === "conflict", "invalid paths must conflict");
+});
+
+Deno.test("idempotency distinguishes fresh and stale uploading reservations", () => {
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  const active = { id: JOB, ensayo_id: "ABCDEFGHIJKLMNOP", owner_device_id: DEVICE, status: "uploading", recovery_test_fixture: true, result_paths: paths, created_at: new Date(now - 60_000).toISOString() };
+  const stale = { ...active, created_at: new Date(now - 16 * 60_000).toISOString() };
+  assert(classifyExistingFixture(active, active.ensayo_id, DEVICE, now, 15 * 60_000).kind === "in_progress", "fresh reservation remains protected");
+  assert(classifyExistingFixture(stale, stale.ensayo_id, DEVICE, now, 15 * 60_000).kind === "stale", "expired reservation can be recovered");
 });
 
 Deno.test("concurrent create recovery removes losing uploads before reusing winner", async () => {
