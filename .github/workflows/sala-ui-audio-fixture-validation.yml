@@ -10,6 +10,8 @@ on:
   pull_request:
     paths:
       - "supabase/functions/sala-separation-ui-fixture/**"
+      - "supabase/functions/sala-separation-ui-fixture-reaper/**"
+      - "supabase/migrations/*sala_ui_fixture_cleanup_reaper.sql"
       - ".github/workflows/sala-ui-audio-fixture-validation.yml"
 
 jobs:
