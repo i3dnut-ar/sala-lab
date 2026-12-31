@@ -66,7 +66,7 @@ export function createFixtureHttpHandler({ admin, env, now = () => new Date(), r
         const decision = classifyExistingFixture(job, ensayoId, deviceId, nowMs, 15 * 60 * 1000);
         if (decision.kind === "conflict") return json(409, { error: decision.error }, origin);
         if (decision.kind === "in_progress") return json(409, { error: "fixture_creation_in_progress" }, origin);
-        if (decision.kind === "stale") return null;
+        if (decision.kind === "stale") return json(409, { error: "fixture_cleanup_pending" }, origin);
         return json(200, { ok: true, job: { id: decision.job.id, status: decision.job.status }, channels: ["Voz", "Batería", "Bajo", "Resto"], duration_seconds: 2, fixture: true, reused: true, provider_called: false, minutes_charged: 0 }, origin);
       };
       try {
@@ -74,20 +74,7 @@ export function createFixtureHttpHandler({ admin, env, now = () => new Date(), r
         if (existing) {
           const response = existingResponse(existing);
           if (response) return response;
-          const stalePaths = Object.values(existing.result_paths && typeof existing.result_paths === "object"
-            ? existing.result_paths as Record<string, unknown> : {});
-          const expectedPaths = ["voz.audio", "bateria.audio", "bajo.audio", "resto.audio"]
-            .map(name => `separaciones/${existing.id}/${name}`);
-          if (!validateFixtureCleanupPaths(existing.id, stalePaths)) {
-            return json(409, { error: "fixture_stale_paths_invalid" }, origin);
-          }
-          const staleCleanup = await cleanupFixtureResources(expectedPaths,
-            values => admin.storage.from(BUCKET).remove(values),
-            async () => await admin.from("sala_separation_jobs").delete()
-              .eq("id", existing.id).eq("owner_device_id", deviceId)
-              .eq("recovery_test_fixture", true).eq("status", "uploading"));
-          if (staleCleanup === "storage_failed") return json(500, { error: "fixture_stale_storage_cleanup_failed" }, origin);
-          if (staleCleanup === "job_failed") return json(500, { error: "fixture_stale_job_cleanup_failed" }, origin);
+
         }
       } catch (error) {
         return json(500, { error: error instanceof Error ? error.message : "fixture_idempotency_lookup_failed" }, origin);
