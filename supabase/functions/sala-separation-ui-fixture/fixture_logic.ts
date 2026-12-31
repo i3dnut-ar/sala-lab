@@ -20,3 +20,8 @@ export function validateFixtureCleanupPaths(jobId: string, paths: unknown[]): bo
   return paths.every(path => typeof path === "string" && path.startsWith(`separaciones/${jobId}/`) &&
     expected.delete(path.slice(`separaciones/${jobId}/`.length))) && expected.size === 0;
 }
+
+export function isValidFixtureIdempotencyKey(value: unknown): value is string {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
