@@ -4,19 +4,23 @@ import { guardFixtureRequest } from "./fixture_request_guard.ts";
 // Browser-callable LAB fixture endpoint. Device credentials authorize the creator;
 // service-role remains server-side and is never sent to the browser.
 
-const LAB_HOST = "vajuymdinxiykycvmvmy.supabase.co";
 const BUCKET = "ensayos-privado";
 const CHANNELS = ["voz", "bateria", "bajo", "resto"] as const;
-const LIVE_FLAGS = ["SALA_WORKER_DISPATCH_ENABLED", "SALA_LALAL_LIVE_ENABLED"] as const;
 const validId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9]{16}$/.test(value);
 const validDevice = (value: unknown): value is string => typeof value === "string" && /^cel-[A-Za-z0-9]{20}$/.test(value);
 const validToken = (value: unknown): value is string => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const validJobId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const json = (status: number, body: Record<string, unknown>, origin: string | null) =>
+  new Response(JSON.stringify(body), { status, headers: {
+    ...(origin ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Content-Type": "application/json", "Cache-Control": "no-store", "Vary": "Origin",
+  } });
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
 Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, ctx) => {
+  const origin = req.headers.get("origin");
   const earlyResponse = guardFixtureRequest(req, {
     SUPABASE_URL: Deno.env.get("SUPABASE_URL"),
     SALA_UI_FIXTURE_TEST_ENABLED: Deno.env.get("SALA_UI_FIXTURE_TEST_ENABLED"),
