@@ -3,6 +3,7 @@
 import { withSupabase } from "npm:@supabase/server@1";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { dispatchSeparationWorker } from "./worker_dispatch.ts";
+import { expectedResultPath, ownsJob, validateResultPaths } from "./results_guard.ts";
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 const BUCKET = "ensayos-privado";
 const DEFAULT_STEMS = ["vocals", "drum", "bass"];
@@ -103,7 +104,11 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       if (existingError) return fail(500, "job_lookup_failed", origin);
       if (existing) {
         if (existing.ensayo_id !== ensayoId || existing.source_path !== sourcePath) return fail(409, "idempotency_key_conflict", origin);
-        return reply(200, { ok: true, job: existing, reused: true, provider_called: false, minutes_charged: 0 }, origin);
+        const workerDispatch = scheduleWorkerDispatch(existing.id);
+        return reply(200, {
+          ok: true, job: existing, reused: true, provider_called: false, minutes_charged: 0,
+          worker_dispatch: workerDispatch ? "scheduled" : "disabled",
+        }, origin);
       }
       const estimatedMinutes = Math.round((duration / 60) * DEFAULT_STEMS.length * 1000) / 1000;
       const { data: job, error: insertError } = await db.from("sala_separation_jobs").insert({
@@ -116,7 +121,13 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         if (insertError.code === "23505") {
           const { data: raced } = await db.from("sala_separation_jobs").select(selectFields)
             .eq("owner_device_id", deviceId).eq("idempotency_key", idempotencyKey).maybeSingle();
-          if (raced && raced.ensayo_id === ensayoId && raced.source_path === sourcePath) return reply(200, { ok: true, job: raced, reused: true, provider_called: false, minutes_charged: 0 }, origin);
+          if (raced && raced.ensayo_id === ensayoId && raced.source_path === sourcePath) {
+            const workerDispatch = scheduleWorkerDispatch(raced.id);
+            return reply(200, {
+              ok: true, job: raced, reused: true, provider_called: false, minutes_charged: 0,
+              worker_dispatch: workerDispatch ? "scheduled" : "disabled",
+            }, origin);
+          }
           return fail(409, "idempotency_key_conflict", origin);
         }
         return fail(500, "job_create_failed", origin);
@@ -127,14 +138,35 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         worker_dispatch: workerDispatch ? "scheduled" : "disabled",
       }, origin);
     }
+    if (action === "results") {
+      const jobId = body.job_id;
+      if (!validUuid(jobId)) return fail(400, "invalid_job_id", origin);
+      const { data: job, error } = await db.from("sala_separation_jobs")
+        .select("id, owner_device_id, ensayo_id, status, result_paths, error_code, completed_at")
+        .eq("id", jobId).eq("owner_device_id", deviceId).eq("ensayo_id", ensayoId).maybeSingle();
+      if (error) return fail(500, "job_results_unavailable", origin);
+      if (!job) return fail(404, "job_not_found", origin);
+      if (!ownsJob(job, deviceId, ensayoId)) return fail(404, "job_not_found", origin);
+      if (job.status !== "completed") return reply(200, { ok: true, ready: false, status: job.status, error_code: job.error_code ?? null }, origin);
+      const paths = job.result_paths && typeof job.result_paths === "object" ? job.result_paths as Record<string, unknown> : {};
+      if (!validateResultPaths(jobId, paths)) return fail(409, "result_paths_invalid", origin);
+      const files: Array<{ channel: string; signedUrl: string }> = [];
+      for (const channel of ["Voz", "Batería", "Bajo", "Resto"] as const) {
+        const exactPath = expectedResultPath(jobId, channel);
+        const { data, error: signError } = await db.storage.from(BUCKET).createSignedUrl(exactPath, 600);
+        if (signError || !data?.signedUrl) return fail(503, "result_signing_failed", origin);
+        files.push({ channel, signedUrl: data.signedUrl });
+      }
+      return reply(200, { ok: true, ready: true, status: "completed", files, expires_in: 600 }, origin);
+    }
     if (action === "status") {
       const jobId = body.job_id;
       if (!validUuid(jobId)) return fail(400, "invalid_job_id", origin);
       const { data: job, error } = await db.from("sala_separation_jobs")
-        .select("id, ensayo_id, source_path, source_duration_seconds, requested_stems, status, estimated_api_minutes, actual_api_minutes, error_code, created_at, updated_at, completed_at")
-        .eq("id", jobId).eq("owner_device_id", deviceId).maybeSingle();
+        .select("id, owner_device_id, ensayo_id, source_path, source_duration_seconds, requested_stems, status, estimated_api_minutes, actual_api_minutes, error_code, created_at, updated_at, completed_at")
+        .eq("id", jobId).eq("owner_device_id", deviceId).eq("ensayo_id", ensayoId).maybeSingle();
       if (error) return fail(500, "job_status_unavailable", origin);
-      if (!job) return fail(404, "job_not_found", origin);
+      if (!ownsJob(job, deviceId, ensayoId)) return fail(404, "job_not_found", origin);
       return reply(200, { ok: true, job, provider_called: false, minutes_charged: 0 }, origin);
     }
     return fail(400, "unsupported_action", origin);
