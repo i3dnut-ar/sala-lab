@@ -33,12 +33,16 @@ jobs:
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Preparar solo el panel administrativo LAB
+      - name: Preparar SALA LAB y el panel administrativo
         run: |
           mkdir -p _site/admin
+          cp index.html config.js ventas.js manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png logo-sala.png privacidad.html sw.js _site/
+          cp -R studio _site/studio
           cp admin/recovery.html _site/admin/recovery.html
-          cp config.js _site/config.js
           printf '%s\\n' 'User-agent: *' 'Disallow: /' > _site/robots.txt
+          test -s _site/index.html
+          test -s _site/studio/index.html
+          test -s _site/admin/recovery.html
 
       - name: Subir artefacto aislado
         uses: actions/upload-pages-artifact@v3
