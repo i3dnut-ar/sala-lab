@@ -33,13 +33,14 @@ No guardar claves en `config.js`, HTML, repositorio, localStorage ni parámetros
 3. Revisar el ID del job, ensayo, ruta, hora de upload, lease y SHA-256.
 4. Consultar la cuenta de LALAL.AI o soporte del proveedor con la evidencia disponible. El SHA-256 es una huella local; no es un endpoint de búsqueda documentado por el proveedor.
 5. Si se obtiene un `source_id` inequívocamente asociado al archivo, seleccionar “Encontré el source_id”, cargarlo, adjuntar referencia de evidencia y explicar la verificación. Esto continúa desde `uploaded` sin repetir el upload.
-6. Solo si LALAL.AI confirma positivamente que no recibió el archivo, seleccionar “Proveedor confirmó que no recibió el archivo”, adjuntar referencia verificable y marcar la confirmación explícita. La base bloquea la resolución durante los primeros 15 minutos de revisión y exige lease vencido y referencia de evidencia.
+6. Solo si LALAL.AI confirma positivamente que no recibió el archivo, seleccionar “Proveedor confirmó que no recibió el archivo”, adjuntar referencia verificable y marcar la confirmación explícita. La base exige que no exista un lease activo (si hay token, su expiración debe ser anterior al momento de resolución) y que hayan transcurrido al menos 15 minutos desde que el job entró en revisión. Además, la solicitud debe incluir una referencia de evidencia no vacía y la confirmación explícita del operador; ambos datos quedan registrados en la auditoría. La referencia debe permitir localizar la confirmación positiva de LALAL.AI.
 7. Si no se puede determinar el resultado, no resolver. Mantener el trabajo en revisión y escalar al proveedor.
 
 ## Respuestas y controles
 
 - `cooldown_not_elapsed`: esperar al menos 15 minutos desde que el trabajo entró en revisión; no adelantar el reloj manualmente.
-- `explicit_provider_confirmation_required`: la resolución de reintento exige confirmación explícita en pantalla.
+- `explicit_provider_confirmation_required`: la resolución de reintento exige la frase de confirmación explícita en pantalla.
+- `provider_evidence_reference_required`: falta una referencia no vacía o la constancia de confirmación positiva del proveedor.
 - `resolution_rejected`: revisar evidencia y estado del trabajo; no intentar modificar la base manualmente.
 - `job_not_in_review_or_already_resolved`: el trabajo ya cambió de estado o fue resuelto por otro operador; actualizar la cola.
 
