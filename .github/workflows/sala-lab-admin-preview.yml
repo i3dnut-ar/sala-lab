@@ -45,6 +45,10 @@ jobs:
         with:
           path: _site
 
+      # GitHub's artifact metadata can briefly lag behind a successful upload.
+      - name: Esperar propagación del artefacto de Pages
+        run: sleep 15
+
       - name: Publicar preview
         id: deployment
         uses: actions/deploy-pages@v4
