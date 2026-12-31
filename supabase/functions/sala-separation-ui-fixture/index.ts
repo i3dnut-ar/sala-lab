@@ -1,5 +1,5 @@
 import { withSupabase } from "npm:@supabase/server@1";
-import { createToneFixtureWav, validateFixtureCleanupPaths } from "./fixture_logic.ts";
+import { createToneFixtureWav, isValidFixtureIdempotencyKey, validateFixtureCleanupPaths } from "./fixture_logic.ts";
 // Browser-callable LAB fixture endpoint. Device credentials authorize the creator;
 // service-role remains server-side and is never sent to the browser.
 
@@ -70,7 +70,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
 
   if (body.action === "create") {
     const idempotencyKey = body.idempotency_key;
-    if (!validJobId(idempotencyKey)) return json(400, { error: "invalid_idempotency_key" }, origin);
+    if (!isValidFixtureIdempotencyKey(idempotencyKey)) return json(400, { error: "invalid_idempotency_key" }, origin);
 
     const findExisting = async () => {
       const { data, error } = await admin.from("sala_separation_jobs")
