@@ -36,6 +36,11 @@ Deno.test("fixture reaper rejects browser and untrusted requests before claiming
   if (browser.status !== 403 || untrusted.status !== 403 || claims !== 0) throw new Error("auth gate failed");
 });
 
+Deno.test("fixture reaper rejects non-POST methods", async () => {
+  const response = await createFixtureReaper(base())(request("GET"));
+  if (response.status !== 405) throw new Error("non-POST request was accepted");
+});
+
 Deno.test("fixture reaper is inert when its dedicated flag is off", async () => {
   let claims = 0;
   const deps = { ...base(), getEnv: (name: string) => name === "SUPABASE_URL" ? "https://vajuymdinxiykycvmvmy.supabase.co" : undefined, claimBatch: async () => { claims++; return []; } };
