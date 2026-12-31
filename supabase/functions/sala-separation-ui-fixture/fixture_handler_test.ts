@@ -121,6 +121,14 @@ Deno.test("HTTP cleanup removes four objects before deleting the fixture job", a
   assert(response.status === 200 && body.cleaned === true, "cleanup response");
   assert(state.removed.length === 4 && state.jobs.length === 0, "storage then database cleanup");
 });
+Deno.test("HTTP cleanup refuses uploading reservations and leaves them to the leased reaper", async () => {
+  const pending = existingFixture({ status: "uploading" });
+  const { admin, state } = mockAdmin({ existing: pending });
+  const response = await handler(admin)(request({ action: "cleanup", job_id: JOB }));
+  const body = await response.json();
+  assert(response.status === 409 && body.error === "fixture_cleanup_not_completed", "uploading fixture must be reaper-only");
+  assert(state.removed.length === 0 && state.jobs.length === 1, "manual cleanup must not touch leased-reaper candidates");
+});
 Deno.test("HTTP cleanup preserves job row when Storage removal fails", async () => {
   const { admin, state } = mockAdmin({ existing: existingFixture(), failRemove: true });
   const response = await handler(admin)(request({ action: "cleanup", job_id: JOB }));
