@@ -2745,7 +2745,16 @@ async function openSalaStudio() {
     }
     Plan.pro = { codigo: check.codigo, banda: check.banda, vencimiento: check.vencimiento, disp: check.dispositivos, admin: !!check.admin };
     Plan.save(); applyPlanUI();
-    $('#studioFrame').src = 'studio/index.html';
+    const frame = $('#studioFrame');
+    frame.onload = () => {
+      frame.contentWindow?.postMessage({
+        type: 'I3DNUT_SALA_PRO_AUTH',
+        deviceId: DEVICE_ID,
+        deviceToken: PUSH_DEVICE_TOKEN,
+        proCode: Plan.pro.codigo
+      }, location.origin);
+    };
+    frame.src = 'studio/index.html';
     $('#studioSheet').classList.remove('hidden');
   } catch (error) {
     toast('No se pudo validar el acceso PRO. Revisá tu conexión e intentá nuevamente.', 4500);
