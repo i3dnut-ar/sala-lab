@@ -3,17 +3,9 @@ import { validateFixtureCleanupPaths } from "./fixture_logic.ts";
 export type FixtureAuthorizationInput = {
   deviceRegistered: boolean;
   credentialError?: boolean;
-  ensayo: null | {
-    owner_device_id: string;
-    codigo_pro: string | null;
-    expira: string | null;
-  };
+  ensayo: null | { owner_device_id: string; codigo_pro: string | null; expira: string | null };
   ensayoError?: boolean;
-  pro: null | {
-    activo: boolean;
-    vencimiento: string | null;
-    dispositivos: unknown;
-  };
+  pro: null | { activo: boolean; vencimiento: string | null; dispositivos: unknown };
   proError?: boolean;
   deviceId: string;
   today: string;
@@ -43,15 +35,33 @@ export type ExistingFixture = {
   status: string;
   recovery_test_fixture: boolean;
   result_paths: unknown;
+  created_at?: string | null;
 };
+
+export type ExistingFixtureDecision =
+  | { kind: "reuse"; job: ExistingFixture }
+  | { kind: "in_progress" }
+  | { kind: "stale" }
+  | { kind: "conflict"; error: string };
 
 export function classifyExistingFixture(
   job: ExistingFixture,
   ensayoId: string,
   deviceId: string,
-): { kind: "reuse"; job: ExistingFixture } | { kind: "conflict"; error: string } {
+  nowMs: number,
+  staleAfterMs: number,
+): ExistingFixtureDecision {
   if (job.ensayo_id !== ensayoId || job.recovery_test_fixture !== true ||
-      job.owner_device_id !== deviceId || job.status !== "completed") {
+      job.owner_device_id !== deviceId) {
+    return { kind: "conflict", error: "fixture_idempotency_key_conflict" };
+  }
+  if (job.status === "uploading") {
+    const createdAt = job.created_at ? Date.parse(job.created_at) : Number.NaN;
+    return Number.isFinite(createdAt) && nowMs - createdAt >= staleAfterMs
+      ? { kind: "stale" }
+      : { kind: "in_progress" };
+  }
+  if (job.status !== "completed") {
     return { kind: "conflict", error: "fixture_idempotency_key_conflict" };
   }
   const paths = job.result_paths && typeof job.result_paths === "object"
