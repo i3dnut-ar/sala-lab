@@ -121,6 +121,7 @@ begin
          upload_review_required_at = coalesce(upload_review_required_at, clock_timestamp()),
          updated_at = clock_timestamp()
    where status = 'uploading'
+     and recovery_test_fixture is distinct from true
      and (lease_token is null or lease_expires_at <= clock_timestamp());
 
   get diagnostics quarantined_count = row_count;
