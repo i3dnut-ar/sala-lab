@@ -70,16 +70,16 @@ Deno.test("worker aborta pasos siguientes si pierde el lease", async () => {
   const lease = new FakeLease();
   const provider = new FakeProvider();
   lease.renewResult = false;
-  let signalRenew!: () => void;
-  const renewalStarted = new Promise<void>(resolve => { signalRenew = resolve; });
-  lease.onRenew = signalRenew;
+  let signalUploadStarted!: () => void;
+  const uploadStarted = new Promise<void>(resolve => { signalUploadStarted = resolve; });
+  lease.onRenew = async () => { await uploadStarted; };
   const originalUpload = provider.upload.bind(provider);
   provider.upload = async (...args: Parameters<ProviderPort["upload"]>) => {
-    await renewalStarted;
+    signalUploadStarted();
     await new Promise(resolve => setTimeout(resolve, 1));
     return originalUpload(...args);
   };
-  // Force lease loss while the first provider call is in flight; the next step must stop.
+  // Let the upload begin, then lose the lease before the worker can submit the task.
   let rejected = false;
   try {
     await runLeasedSeparationWorker({ ...input, heartbeatMs: 1 }, lease, provider, new FakeStorage());
