@@ -294,12 +294,12 @@ Deno.test("interrupción al persistir un canal conserva checkpoints y reanuda si
   const db = new FakeDb(), lease = new FakeLease(), provider = new FakeProvider();
   let failOnce = true;
   const storage = new class extends FakeStorage {
-    override async put(path: string, bytes: Uint8Array, contentType: string) {
+    override async put(path: string) {
       if (failOnce && path.endsWith("/bateria.audio")) {
         failOnce = false;
         throw new Error("simulated_runtime_interruption_during_storage_write");
       }
-      await super.put(path, bytes, contentType);
+      await super.put(path);
     }
   }();
   lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
