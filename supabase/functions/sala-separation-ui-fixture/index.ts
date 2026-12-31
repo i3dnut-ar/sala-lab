@@ -1,7 +1,6 @@
 import { withSupabase } from "npm:@supabase/server@1";
 import { createToneFixtureWav, validateFixtureCleanupPaths } from "./fixture_logic.ts";
 // This harness writes four generated WAVs to private Storage. It never calls a provider.
-import { withSupabase } from "npm:@supabase/server@1";
 
 const LAB_HOST = "vajuymdinxiykycvmvmy.supabase.co";
 const BUCKET = "ensayos-privado";
