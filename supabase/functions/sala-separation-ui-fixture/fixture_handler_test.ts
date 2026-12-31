@@ -165,33 +165,14 @@ Deno.test("HTTP create refuses a recent in-progress reservation", async () => {
   assert(response.status === 409 && body.error === "fixture_creation_in_progress", "active reservation not disturbed");
   assert(state.removed.length === 0 && state.jobs.length === 1, "active uploads remain untouched");
 });
-Deno.test("HTTP create reaps stale partial reservation and starts a clean attempt", async () => {
+Deno.test("HTTP create leaves stale reservation to the dedicated cleanup reaper", async () => {
   const staleDate = new Date(NOW.getTime() - 16 * 60 * 1000).toISOString();
   const pending = existingFixture({ status: "uploading", created_at: staleDate });
   const { admin, state } = mockAdmin({ existing: pending });
   const response = await handler(admin)(request({ action: "create", idempotency_key: KEY }));
   const body = await response.json();
-  assert(response.status === 201 && body.job.id === JOB, "stale reservation recovered");
-  assert(state.removed.length === 4 && state.jobs.length === 1, "stale paths removed and reservation replaced");
-  assert(state.jobs[0].status === "completed", "new reservation finalized");
-});
-Deno.test("HTTP create retains stale reservation when stale Storage cleanup fails", async () => {
-  const staleDate = new Date(NOW.getTime() - 16 * 60 * 1000).toISOString();
-  const pending = existingFixture({ status: "uploading", created_at: staleDate });
-  const { admin, state } = mockAdmin({ existing: pending, failRemove: true });
-  const response = await handler(admin)(request({ action: "create", idempotency_key: KEY }));
-  const body = await response.json();
-  assert(response.status === 500 && body.error === "fixture_stale_storage_cleanup_failed", "stale Storage failure surfaced");
-  assert(state.jobs.length === 1 && state.inserted.length === 0, "reservation retained and no replacement created");
-});
-Deno.test("HTTP create retains stale reservation when stale database deletion fails", async () => {
-  const staleDate = new Date(NOW.getTime() - 16 * 60 * 1000).toISOString();
-  const pending = existingFixture({ status: "uploading", created_at: staleDate });
-  const { admin, state } = mockAdmin({ existing: pending, failDelete: true });
-  const response = await handler(admin)(request({ action: "create", idempotency_key: KEY }));
-  const body = await response.json();
-  assert(response.status === 500 && body.error === "fixture_stale_job_cleanup_failed", "stale DB failure surfaced");
-  assert(state.jobs.length === 1 && state.inserted.length === 0, "reservation retained and no replacement created");
+  assert(response.status === 409 && body.error === "fixture_cleanup_pending", "stale reservation is handed to the reaper");
+  assert(state.removed.length === 0 && state.jobs.length === 1 && state.inserted.length === 0, "retry never races reaper cleanup or creates a replacement");
 });
 Deno.test("HTTP create preserves reservation and objects when finalization result is ambiguous", async () => {
   const { admin, state } = mockAdmin({ failUpdate: true });
