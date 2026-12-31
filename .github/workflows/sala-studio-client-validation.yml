@@ -1,0 +1,35 @@
+name: SALA PRO Studio client validation
+
+on:
+  push:
+    branches:
+      - feature/lab-studio-lalal-user-flow
+    paths:
+      - "studio/**"
+      - "index.html"
+      - ".github/workflows/sala-studio-client-validation.yml"
+  pull_request:
+    paths:
+      - "studio/**"
+      - "index.html"
+      - ".github/workflows/sala-studio-client-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Studio client JavaScript syntax
+        run: node --check studio/sala-pro-separation.js
+      - name: Verify Studio integration assets
+        run: |
+          test -s studio/index.html
+          test -s studio/sala-pro-separation.js
+          grep -q 'I3DNUT_SALA_PRO_AUTH' index.html
+          grep -q 'Voz.*Batería.*Bajo.*Resto' studio/sala-pro-separation.js
