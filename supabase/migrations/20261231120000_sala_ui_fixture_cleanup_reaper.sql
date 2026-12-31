@@ -26,8 +26,8 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if p_batch_size < 1 or p_batch_size > 100
-     or p_cleanup_lease_seconds < 30 or p_cleanup_lease_seconds > 900 then
+  if p_batch_size is null or p_batch_size < 1 or p_batch_size > 100
+     or p_cleanup_lease_seconds is null or p_cleanup_lease_seconds < 30 or p_cleanup_lease_seconds > 900 then
     raise exception 'invalid_fixture_cleanup_claim_arguments' using errcode = '22023';
   end if;
 
@@ -39,6 +39,7 @@ begin
        and j.status = 'uploading'
        and j.created_at <= clock_timestamp() - interval '15 minutes'
        and (j.fixture_cleanup_token is null
+            or j.fixture_cleanup_lease_expires_at is null
             or j.fixture_cleanup_lease_expires_at <= clock_timestamp())
      order by j.created_at
      for update skip locked
