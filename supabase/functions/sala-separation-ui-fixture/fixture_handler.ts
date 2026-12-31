@@ -142,12 +142,23 @@ export function createFixtureHttpHandler({ admin, env, now = () => new Date(), r
     if (body.action === "cleanup") {
       const jobId = body.job_id;
       if (!validJobId(jobId)) return json(400, { error: "invalid_job_id" }, origin);
-      const { data: job, error } = await admin.from("sala_separation_jobs").select("id,owner_device_id,recovery_test_fixture,result_paths").eq("id", jobId).maybeSingle();
-      if (error || !job || job.recovery_test_fixture !== true || job.owner_device_id !== deviceId) return json(404, { error: "fixture_job_not_found" }, origin);
+      const { data: job, error } = await admin.from("sala_separation_jobs")
+        .select("id,owner_device_id,recovery_test_fixture,status,result_paths")
+        .eq("id", jobId).maybeSingle();
+      if (error || !job || job.recovery_test_fixture !== true || job.owner_device_id !== deviceId) {
+        return json(404, { error: "fixture_job_not_found" }, origin);
+      }
+      // Manual cleanup is only for completed fixtures. Abandoned uploading
+      // reservations belong exclusively to the leased server-side reaper.
+      if (job.status !== "completed") {
+        return json(409, { error: "fixture_cleanup_not_completed" }, origin);
+      }
       const paths = job.result_paths && typeof job.result_paths === "object" ? Object.values(job.result_paths) : [];
       if (!validateFixtureCleanupPaths(jobId, paths)) return json(409, { error: "fixture_paths_invalid" }, origin);
       const cleanup = await cleanupFixtureResources(paths as string[], values => admin.storage.from(BUCKET).remove(values),
-        async () => await admin.from("sala_separation_jobs").delete().eq("id", jobId).eq("owner_device_id", deviceId).eq("recovery_test_fixture", true));
+        async () => await admin.from("sala_separation_jobs").delete()
+          .eq("id", jobId).eq("owner_device_id", deviceId)
+          .eq("recovery_test_fixture", true).eq("status", "completed"));
       if (cleanup === "storage_failed") return json(500, { error: "fixture_storage_cleanup_failed" }, origin);
       if (cleanup === "job_failed") return json(500, { error: "fixture_job_cleanup_failed" }, origin);
       return json(200, { ok: true, cleaned: true, job_id: jobId }, origin);
