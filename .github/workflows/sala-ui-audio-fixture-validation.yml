@@ -19,6 +19,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type check harness and tests
-        run: deno check supabase/functions/sala-separation-ui-fixture/index.ts supabase/functions/sala-separation-ui-fixture/fixture_logic_test.ts supabase/functions/sala-separation-ui-fixture/fixture_request_guard_test.ts supabase/functions/sala-separation-ui-fixture/fixture_service_test.ts
+        run: deno check supabase/functions/sala-separation-ui-fixture/index.ts supabase/functions/sala-separation-ui-fixture/fixture_logic_test.ts supabase/functions/sala-separation-ui-fixture/fixture_request_guard_test.ts supabase/functions/sala-separation-ui-fixture/fixture_service_test.ts supabase/functions/sala-separation-ui-fixture/fixture_handler_test.ts
       - name: Run fixture logic tests
         run: deno test supabase/functions/sala-separation-ui-fixture/fixture_logic_test.ts supabase/functions/sala-separation-ui-fixture/fixture_request_guard_test.ts supabase/functions/sala-separation-ui-fixture/fixture_service_test.ts
