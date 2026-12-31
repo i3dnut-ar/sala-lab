@@ -1,3 +1,5 @@
+import { validateFixtureCleanupPaths } from "./fixture_logic.ts";
+
 export type FixtureAuthorizationInput = {
   deviceRegistered: boolean;
   credentialError?: boolean;
