@@ -59,7 +59,7 @@ Deno.serve(withSupabase({ auth: "user", cors: "disabled" }, async (req, ctx) => 
     const note = (body.note as string).trim();
     const evidenceReference = (body.evidence_reference as string).trim();
     const providerSourceId = resolution === "source_id_found" ? (body.provider_source_id as string).trim() : null;
-    const auditNote = `Evidence reference: ${evidenceReference}\nOperator note: ${note}`;
+    const auditNote = resolution === "confirmed_not_uploaded"\n      ? `Evidence reference: ${evidenceReference}\\nProvider confirmation: LALAL.AI explicitly confirmed non-receipt.\\nOperator note: ${note}`\n      : `Evidence reference: ${evidenceReference}\\nOperator note: ${note}`;
     const { data, error } = await db.rpc("sala_resolve_separation_upload_review", {
       p_job_id: jobId,
       p_resolution: resolution,
