@@ -48,7 +48,7 @@ function fileExtension(file) {
   throw new Error("Formato no admitido. Usá MP3, M4A, WAV, OGG o WEBM.");
 }
 function contentType(file, ext) {
-  if (file.type && ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/wav", "audio/x-wav", "audio/ogg", "audio/webm"].includes(file.type)) return file.type;
+  if (file.type && ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/wav", "audio/ogg", "audio/webm"].includes(file.type)) return file.type;
   return ({ mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", webm: "audio/webm" })[ext];
 }
 function readDuration(file) {
@@ -245,6 +245,7 @@ retryButton?.addEventListener("click", async () => {
         action: "status", ensayo_id: state.job.ensayoId, job_id: state.job.jobId,
         device_id: state.auth.deviceId, device_token: state.auth.deviceToken
       });
+      if (current.job?.status === "completed") return await showResults(state.job);
       status("Estado del trabajo: " + String(current.job?.status || "no disponible") +
         ". El worker continúa deshabilitado en LAB; no se llamó a LALAL.AI.");
       return;
