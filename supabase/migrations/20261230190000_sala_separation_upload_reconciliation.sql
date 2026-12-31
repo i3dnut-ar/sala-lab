@@ -172,13 +172,17 @@ begin
   -- Require a cool-off after the lease expired and a documented external evidence
   -- reference before an operator can authorize another upload.
   if p_resolution = 'confirmed_not_uploaded' then
+    -- Never permit a retry while a lease is active or has an indeterminate expiry.
+    -- The review cooldown is measured from quarantine, independently of lease expiry.
     if (current_job.lease_token is not null and
-        (current_job.lease_expires_at is null or current_job.lease_expires_at > clock_timestamp() - interval '15 minutes'))
+        (current_job.lease_expires_at is null or current_job.lease_expires_at > clock_timestamp()))
        or current_job.upload_review_required_at is null
        or current_job.upload_review_required_at > clock_timestamp() - interval '15 minutes' then
       raise exception 'upload_review_cooldown_not_elapsed' using errcode = '55000';
     end if;
-    if p_note not like 'Evidence reference: %' then
+    if p_note not like 'Evidence reference: %'
+       or length(trim(substr(p_note, length('Evidence reference: ') + 1))) = 0
+       or position('Provider confirmation: LALAL.AI explicitly confirmed non-receipt.' in p_note) = 0 then
       raise exception 'provider_evidence_reference_required' using errcode = '22023';
     end if;
   end if;
