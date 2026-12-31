@@ -258,3 +258,64 @@ Deno.test("ambiguous upload failure stops automatic retry to prevent duplicate p
   assert(retryRejected, "quarantined upload must not be retried automatically");
   assert(provider.calls.filter(call => call === "upload").length === 1, "ambiguous upload must never be duplicated by worker retry");
 });
+
+
+Deno.test("interrupción después de upload exitoso pero antes de guardar source_id queda en revisión y no duplica upload", async () => {
+  const db = new FakeDb(), storage = new FakeStorage();
+  const provider = new FakeProvider();
+  let failSourceCheckpoint = true;
+  const lease = new class extends FakeLease {
+    override async updateJob(jobId: string, token: string, patch: Record<string, unknown>) {
+      if (failSourceCheckpoint && patch.provider_source_id === "source-1" && !patch.provider_task_ids) {
+        failSourceCheckpoint = false;
+        throw new Error("simulated_checkpoint_write_interruption");
+      }
+      return await super.updateJob(jobId, token, patch);
+    }
+  }();
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
+
+  let interrupted = false;
+  try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
+  catch { interrupted = true; }
+  assert(interrupted, "checkpoint interruption must surface");
+  assert(provider.calls.filter(call => call === "upload").length === 1, "provider upload happened exactly once");
+  assert(db.row.status === "upload_review", "unknown upload outcome must be quarantined");
+  assert(db.row.error_code === "upload_outcome_unknown_manual_review", "manual review reason must be persisted");
+
+  let retryRejected = false;
+  try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
+  catch (error) { retryRejected = error instanceof Error && error.message === "separation_job_not_resumable"; }
+  assert(retryRejected, "worker must reject automatic retry after ambiguous upload");
+  assert(provider.calls.filter(call => call === "upload").length === 1, "no duplicate upload after interruption");
+});
+
+Deno.test("interrupción al persistir un canal conserva checkpoints y reanuda sin repetir upload ni submit", async () => {
+  const db = new FakeDb(), lease = new FakeLease(), provider = new FakeProvider();
+  let failOnce = true;
+  const storage = new class extends FakeStorage {
+    override async put(path: string, bytes: Uint8Array, contentType: string) {
+      if (failOnce && path.endsWith("/bateria.audio")) {
+        failOnce = false;
+        throw new Error("simulated_runtime_interruption_during_storage_write");
+      }
+      await super.put(path, bytes, contentType);
+    }
+  }();
+  lease.onUpdate = patch => { db.updates.push(patch); Object.assign(db.row, patch); };
+
+  let interrupted = false;
+  try { await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never }); }
+  catch { interrupted = true; }
+  assert(interrupted, "storage interruption must surface");
+  assert(db.row.status === "downloading", "job must retain a resumable checkpoint");
+  assert(db.row.result_paths["Voz"] === `separaciones/${JOB}/voz.audio`, "first verified channel checkpoint must persist");
+  assert(storage.objects.has(`separaciones/${JOB}/voz.audio`), "first channel must remain in private storage");
+
+  const resumed = await runSeparationJob(db as never, JOB, { lease, provider, storage: storage as never });
+  assert(resumed.status === "completed", "worker must finish from persisted channel checkpoint");
+  assert(provider.calls.filter(call => call === "upload").length === 1, "resume must not repeat upload");
+  assert(provider.calls.filter(call => call === "start").length === 1, "resume must not repeat task submission");
+  assert(provider.downloads === 5, "only the interrupted channel and remaining channels should be downloaded");
+  assert(Object.keys(db.row.result_paths).length === 4, "all four verified channels must be persisted");
+});
