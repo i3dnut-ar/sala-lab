@@ -69,6 +69,39 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
   if (ensayo.expira && new Date(ensayo.expira).getTime() <= Date.now()) return json(410, { error: "ensayo_expired" }, origin);
 
   if (body.action === "create") {
+    const idempotencyKey = body.idempotency_key;
+    if (!validJobId(idempotencyKey)) return json(400, { error: "invalid_idempotency_key" }, origin);
+
+    const findExisting = async () => {
+      const { data, error } = await admin.from("sala_separation_jobs")
+        .select("id,ensayo_id,owner_device_id,status,recovery_test_fixture,result_paths")
+        .eq("owner_device_id", deviceId).eq("idempotency_key", idempotencyKey).maybeSingle();
+      if (error) throw new Error("fixture_idempotency_lookup_failed");
+      return data;
+    };
+    const existingResponse = (job: any) => {
+      if (!job || job.ensayo_id !== ensayoId || job.recovery_test_fixture !== true ||
+          job.owner_device_id !== deviceId || job.status !== "completed") {
+        return json(409, { error: "fixture_idempotency_key_conflict" }, origin);
+      }
+      const existingPaths = job.result_paths && typeof job.result_paths === "object"
+        ? Object.values(job.result_paths) : [];
+      if (!validateFixtureCleanupPaths(job.id, existingPaths)) {
+        return json(409, { error: "fixture_existing_paths_invalid" }, origin);
+      }
+      return json(200, {
+        ok: true, job: { id: job.id, status: job.status }, channels: ["Voz", "Batería", "Bajo", "Resto"],
+        duration_seconds: 2, fixture: true, reused: true, provider_called: false, minutes_charged: 0,
+      }, origin);
+    };
+
+    try {
+      const existing = await findExisting();
+      if (existing) return existingResponse(existing);
+    } catch (error) {
+      return json(500, { error: error instanceof Error ? error.message : "fixture_idempotency_lookup_failed" }, origin);
+    }
+
     const jobId = crypto.randomUUID();
     const paths = {
       "Voz": `separaciones/${jobId}/voz.audio`,
@@ -89,7 +122,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       }
       const { error } = await admin.from("sala_separation_jobs").insert({
         id: jobId, ensayo_id: ensayoId, owner_device_id: deviceId,
-        idempotency_key: crypto.randomUUID(), source_bucket: BUCKET,
+        idempotency_key: idempotencyKey, source_bucket: BUCKET,
         source_path: `ui-fixture/${jobId}/generated.wav`, source_duration_seconds: 2,
         requested_stems: ["vocals", "drum", "bass"], provider: "lalal_ai",
         status: "completed", estimated_api_minutes: 0, actual_api_minutes: 0,
@@ -98,9 +131,14 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       if (error) throw new Error("fixture_job_create_failed");
     } catch (error) {
       if (uploaded.length) await admin.storage.from(BUCKET).remove(uploaded);
+      // A concurrent retry may have won the unique (owner_device_id,idempotency_key) insert.
+      try {
+        const existing = await findExisting();
+        if (existing) return existingResponse(existing);
+      } catch { /* preserve the original create failure */ }
       return json(500, { error: error instanceof Error ? error.message : "fixture_create_failed" }, origin);
     }
-    return json(201, { ok: true, job: { id: jobId, status: "completed" }, channels: ["Voz", "Batería", "Bajo", "Resto"], duration_seconds: 2, fixture: true, provider_called: false, minutes_charged: 0 }, origin);
+    return json(201, { ok: true, job: { id: jobId, status: "completed" }, channels: ["Voz", "Batería", "Bajo", "Resto"], duration_seconds: 2, fixture: true, reused: false, provider_called: false, minutes_charged: 0 }, origin);
   }
 
   if (body.action === "cleanup") {
