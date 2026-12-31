@@ -1,5 +1,6 @@
 import { withSupabase } from "npm:@supabase/server@1";
 import { createToneFixtureWav, isValidFixtureIdempotencyKey, validateFixtureCleanupPaths } from "./fixture_logic.ts";
+import { guardFixtureRequest } from "./fixture_request_guard.ts";
 // Browser-callable LAB fixture endpoint. Device credentials authorize the creator;
 // service-role remains server-side and is never sent to the browser.
 
@@ -7,16 +8,6 @@ const LAB_HOST = "vajuymdinxiykycvmvmy.supabase.co";
 const BUCKET = "ensayos-privado";
 const CHANNELS = ["voz", "bateria", "bajo", "resto"] as const;
 const LIVE_FLAGS = ["SALA_WORKER_DISPATCH_ENABLED", "SALA_LALAL_LIVE_ENABLED"] as const;
-const isAllowedOrigin = (origin: string | null) =>
-  !origin || origin === "https://i3dnut-ar.github.io" ||
-  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-const cors = (origin: string | null) => ({
-  ...(origin && isAllowedOrigin(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin",
-});
-const json = (status: number, body: Record<string, unknown>, origin: string | null) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const validId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9]{16}$/.test(value);
 const validDevice = (value: unknown): value is string => typeof value === "string" && /^cel-[A-Za-z0-9]{20}$/.test(value);
 const validToken = (value: unknown): value is string => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -25,22 +16,14 @@ async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
-function isLab() {
-  try { return new URL(Deno.env.get("SUPABASE_URL") ?? "").hostname === LAB_HOST; }
-  catch { return false; }
-}
-
 Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, ctx) => {
-  const origin = req.headers.get("origin");
-  if (req.method === "OPTIONS") {
-    if (origin && !isAllowedOrigin(origin)) return new Response(null, { status: 403 });
-    return new Response("ok", { headers: cors(origin) });
-  }
-  if (req.method !== "POST") return json(405, { error: "method_not_allowed" }, origin);
-  if (origin && !isAllowedOrigin(origin)) return json(403, { error: "origin_not_allowed" }, origin);
-  if (!isLab()) return json(404, { error: "lab_project_only" }, origin);
-  if (Deno.env.get("SALA_UI_FIXTURE_TEST_ENABLED") !== "true") return json(404, { error: "fixture_harness_disabled" }, origin);
-  if (LIVE_FLAGS.some(name => Deno.env.get(name) === "true")) return json(423, { error: "live_processing_flags_must_remain_disabled" }, origin);
+  const earlyResponse = guardFixtureRequest(req, {
+    SUPABASE_URL: Deno.env.get("SUPABASE_URL"),
+    SALA_UI_FIXTURE_TEST_ENABLED: Deno.env.get("SALA_UI_FIXTURE_TEST_ENABLED"),
+    SALA_WORKER_DISPATCH_ENABLED: Deno.env.get("SALA_WORKER_DISPATCH_ENABLED"),
+    SALA_LALAL_LIVE_ENABLED: Deno.env.get("SALA_LALAL_LIVE_ENABLED"),
+  });
+  if (earlyResponse) return earlyResponse;
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json(400, { error: "invalid_json" }, origin); }
