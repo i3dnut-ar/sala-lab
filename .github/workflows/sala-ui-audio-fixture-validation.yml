@@ -6,12 +6,14 @@ on:
       - "supabase/functions/sala-separation-ui-fixture/**"
       - "supabase/functions/sala-separation-ui-fixture-reaper/**"
       - "supabase/migrations/*sala_ui_fixture_cleanup_reaper.sql"
+      - "supabase/snippets/sala-ui-fixture-reaper-verification.sql"
       - ".github/workflows/sala-ui-audio-fixture-validation.yml"
   pull_request:
     paths:
       - "supabase/functions/sala-separation-ui-fixture/**"
       - "supabase/functions/sala-separation-ui-fixture-reaper/**"
       - "supabase/migrations/*sala_ui_fixture_cleanup_reaper.sql"
+      - "supabase/snippets/sala-ui-fixture-reaper-verification.sql"
       - ".github/workflows/sala-ui-audio-fixture-validation.yml"
 
 jobs:
