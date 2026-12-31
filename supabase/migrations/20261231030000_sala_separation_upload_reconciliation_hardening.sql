@@ -59,11 +59,18 @@ begin
     end if;
 
     if p_note not like 'Evidence reference: %'
-       or length(trim(substr(p_note, length('Evidence reference: ') + 1))) = 0
        or position(
          'Provider confirmation: LALAL.AI explicitly confirmed non-receipt.'
          in p_note
-       ) = 0 then
+       ) <= length('Evidence reference: ')
+       or length(trim(substr(
+         p_note,
+         length('Evidence reference: ') + 1,
+         position(
+           'Provider confirmation: LALAL.AI explicitly confirmed non-receipt.'
+           in p_note
+         ) - length('Evidence reference: ') - 1
+       ))) = 0 then
       raise exception 'provider_evidence_reference_required' using errcode = '22023';
     end if;
   end if;
