@@ -175,10 +175,11 @@ Deno.test("HTTP create reaps stale partial reservation and starts a clean attemp
   assert(state.removed.length === 4 && state.jobs.length === 1, "stale paths removed and reservation replaced");
   assert(state.jobs[0].status === "completed", "new reservation finalized");
 });
-Deno.test("HTTP create removes reservation when final database update fails", async () => {
+Deno.test("HTTP create preserves reservation and objects when finalization result is ambiguous", async () => {
   const { admin, state } = mockAdmin({ failUpdate: true });
   const response = await handler(admin)(request({ action: "create", idempotency_key: KEY }));
   const body = await response.json();
   assert(response.status === 500 && body.error === "fixture_job_finalize_failed", "finalization error returned");
-  assert(state.removed.length === 4 && state.jobs.length === 0, "all objects and reservation cleaned");
+  assert(state.uploads.length === 4 && state.removed.length === 0, "objects preserved until durable status is known");
+  assert(state.jobs.length === 1 && state.jobs[0].status === "uploading", "reservation retained for safe retry/reconciliation");
 });
