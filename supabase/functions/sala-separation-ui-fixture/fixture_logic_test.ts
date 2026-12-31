@@ -1,4 +1,4 @@
-import { createToneFixtureWav, validateFixtureCleanupPaths } from "./fixture_logic.ts";
+import { createToneFixtureWav, isValidFixtureIdempotencyKey, validateFixtureCleanupPaths } from "./fixture_logic.ts";
 
 function assert(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message);
@@ -25,4 +25,10 @@ Deno.test("solo permite limpiar objetos bajo el prefijo exacto del job", () => {
     `separaciones/${job}/voz.audio`, `separaciones/${job}/bateria.audio`,
     `separaciones/${job}/bajo.audio`, "ensayos/other.wav",
   ]), "foreign path must fail");
+});
+
+Deno.test("acepta claves UUID de idempotencia y rechaza valores inválidos", () => {
+  assert(isValidFixtureIdempotencyKey("123e4567-e89b-42d3-a456-426614174000"), "valid UUID should pass");
+  assert(!isValidFixtureIdempotencyKey("not-a-uuid"), "non UUID should fail");
+  assert(!isValidFixtureIdempotencyKey(""), "empty key should fail");
 });
