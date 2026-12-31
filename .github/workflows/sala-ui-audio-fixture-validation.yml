@@ -1,0 +1,24 @@
+name: SALA UI audio fixture validation
+
+on:
+  push:
+    paths:
+      - "supabase/functions/sala-separation-ui-fixture/**"
+      - ".github/workflows/sala-ui-audio-fixture-validation.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/sala-separation-ui-fixture/**"
+      - ".github/workflows/sala-ui-audio-fixture-validation.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check harness and tests
+        run: deno check supabase/functions/sala-separation-ui-fixture/index.ts supabase/functions/sala-separation-ui-fixture/fixture_logic_test.ts
+      - name: Run fixture logic tests
+        run: deno test supabase/functions/sala-separation-ui-fixture/fixture_logic_test.ts
