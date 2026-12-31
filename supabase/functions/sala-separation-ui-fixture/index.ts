@@ -58,7 +58,7 @@ Deno.serve(withSupabase({ auth: "secret", cors: "disabled" }, async (req, ctx) =
     try {
       for (let i = 0; i < CHANNELS.length; i++) {
         const path = paths[Object.keys(paths)[i] as keyof typeof paths];
-        const { error } = await admin.storage.from(BUCKET).upload(path, makeToneWav(frequencies[i]), {
+        const { error } = await admin.storage.from(BUCKET).upload(path, createToneFixtureWav(frequencies[i]), {
           contentType: "audio/wav", upsert: false,
         });
         if (error) throw new Error("fixture_storage_write_failed");
@@ -87,7 +87,7 @@ Deno.serve(withSupabase({ auth: "secret", cors: "disabled" }, async (req, ctx) =
       .select("id,recovery_test_fixture,result_paths").eq("id", jobId).maybeSingle();
     if (error || !job || job.recovery_test_fixture !== true) return json(404, { error: "fixture_job_not_found" });
     const paths = job.result_paths && typeof job.result_paths === "object" ? Object.values(job.result_paths) : [];
-    if (paths.length !== 4 || paths.some(path => typeof path !== "string" || !path.startsWith(`separaciones/${jobId}/`))) {
+    if (!validateFixtureCleanupPaths(jobId, paths)) {
       return json(409, { error: "fixture_paths_invalid" });
     }
     const { error: storageError } = await admin.storage.from(BUCKET).remove(paths as string[]);
