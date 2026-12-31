@@ -53,7 +53,7 @@ Deno.test("fixture reaper refuses non-LAB project", async () => {
 
 Deno.test("fixture reaper removes only validated fixture paths then finalizes the reservation", async () => {
   let removed: string[] = [];
-  let finished: unknown[] = [];
+  let finished: [string, string, boolean, string | null][] = [];
   const deps = {
     ...base(),
     remove: async (paths: string[]) => { removed = paths; return {}; },
