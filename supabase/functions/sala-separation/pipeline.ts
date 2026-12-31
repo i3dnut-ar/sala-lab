@@ -18,7 +18,7 @@ export type ProviderPort = {
   delete(sourceId: string): Promise<void>;
 };
 export type PrivateStoragePort = { put(path: string, bytes: Uint8Array, contentType: string): Promise<void>; exists(path: string): Promise<boolean> };
-export type PipelineCheckpoint = { providerSourceId?: string | null; providerTaskId?: string | null; resultPaths?: Partial<Record<ChannelName, string>> };
+export type PipelineCheckpoint = { providerSourceId?: string | null; providerTaskId?: string | null; providerDeleted?: boolean; sourceDurationSeconds?: number; resultPaths?: Partial<Record<ChannelName, string>>; uploadAttemptId?: string; uploadStartedAt?: string; sourceSha256?: string };
 export type PipelineInput = {
   jobId: string; source?: Uint8Array; filename: string; stems: StemName[]; idempotencyKey: string;
   pollIntervalMs?: number; maxPollAttempts?: number; onEvent?: (event: PipelineEvent) => void;
@@ -30,6 +30,19 @@ export type PipelineOutput =
   | { status: "completed"; sourceId: string; taskId: string; channels: Record<ChannelName, string>; sourceDurationSeconds: number };
 const CHANNEL_BY_STEM: Record<StemName, ChannelName> = { vocals: "Voz", drum: "Batería", bass: "Bajo" };
 const PATH_BY_CHANNEL: Record<ChannelName, string> = { "Voz": "voz", "Batería": "bateria", "Bajo": "bajo", "Resto": "resto" };
+function audioContentType(filename: string): string {
+  const extension = filename.toLowerCase().split(".").pop() ?? "";
+  const types: Record<string, string> = {
+    aac: "audio/aac",
+    m4a: "audio/mp4",
+    mp3: "audio/mpeg",
+    mp4: "audio/mp4",
+    ogg: "audio/ogg",
+    wav: "audio/wav",
+    webm: "audio/webm",
+  };
+  return types[extension] ?? "audio/mpeg";
+}
 async function emit(input: PipelineInput, state: PipelineState, detail?: string, progress?: number) {
   await input.onEvent?.({ state, ...(detail ? { detail } : {}), ...(progress !== undefined ? { progress } : {}) });
 }
@@ -56,9 +69,36 @@ export async function runSeparationPipeline(input: PipelineInput, provider: Prov
   let sourceId = input.checkpoint?.providerSourceId || undefined;
   let taskId = input.checkpoint?.providerTaskId || undefined;
   try {
+    if (input.checkpoint?.providerDeleted) {
+      if (!sourceId || !taskId) throw new Error("provider_deleted_checkpoint_incomplete");
+      const paths = {} as Record<ChannelName, string>;
+      for (const channel of ["Voz", "Batería", "Bajo", "Resto"] as ChannelName[]) {
+        const path = input.checkpoint.resultPaths?.[channel];
+        if (!path || !(await storage.exists(path))) throw new Error(`provider_deleted_result_missing:${channel}`);
+        paths[channel] = path;
+      }
+      await emit(input, "provider_deleted");
+      await emit(input, "completed");
+      return {
+        status: "completed",
+        sourceId,
+        taskId,
+        channels: paths,
+        sourceDurationSeconds: input.checkpoint.sourceDurationSeconds ?? 0,
+      };
+    }
     if (!sourceId) {
       await emit(input, "uploading"); await input.assertLease?.();
-      const uploaded = await provider.upload(input.source!, input.filename);
+      const sourceBytes = input.source!;
+      const digestInput = new ArrayBuffer(sourceBytes.byteLength);
+      new Uint8Array(digestInput).set(sourceBytes);
+      const digest = await crypto.subtle.digest("SHA-256", digestInput);
+      const sourceSha256 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      const uploadAttemptId = crypto.randomUUID();
+      const uploadStartedAt = new Date().toISOString();
+      await input.onCheckpoint?.({ uploadAttemptId, uploadStartedAt, sourceSha256 });
+      await input.assertLease?.();
+      const uploaded = await provider.upload(sourceBytes, input.filename);
       sourceId = uploaded.sourceId;
       if (!sourceId) throw new Error("provider_upload_missing_source_id");
       await input.onCheckpoint?.({ providerSourceId: sourceId });
@@ -100,15 +140,17 @@ export async function runSeparationPipeline(input: PipelineInput, provider: Prov
       if (!bytes.length) throw new Error(`empty_download:${channel}`);
       const path = `separaciones/${input.jobId}/${PATH_BY_CHANNEL[channel]}.audio`;
       await input.assertLease?.();
-      await storage.put(path, bytes, "application/octet-stream");
+      await storage.put(path, bytes, audioContentType(input.filename));
       await input.assertLease?.();
       if (!(await storage.exists(path))) throw new Error(`storage_verification_failed:${channel}`);
       paths[channel] = path;
       await input.onCheckpoint?.({ providerSourceId: sourceId, providerTaskId: taskId, resultPaths: { ...paths } });
     }
     await emit(input, "persisted");
-    await input.assertLease?.();
-    await provider.delete(sourceId);
+    if (!input.checkpoint?.providerDeleted) {
+      await input.assertLease?.();
+      await provider.delete(sourceId);
+    }
     await emit(input, "provider_deleted");
     await emit(input, "completed");
     return { status: "completed", sourceId, taskId, channels: paths, sourceDurationSeconds: result.durationSeconds };

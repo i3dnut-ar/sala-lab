@@ -7,6 +7,7 @@ function assert(value: unknown, message: string): asserts value { if (!value) th
 class FakeLease implements SeparationLeasePort {
   held = false;
   renewResult = true;
+  onRenew: (() => void | Promise<void>) | null = null;
   claims = 0;
   releases = 0;
   async claim(jobId: string, token: string) {
@@ -15,7 +16,7 @@ class FakeLease implements SeparationLeasePort {
     this.held = true;
     return { id: jobId, lease_token: token, lease_expires_at: new Date(Date.now()+120000).toISOString(), lease_attempts: 1 };
   }
-  async renew() { return this.renewResult; }
+  async renew() { await this.onRenew?.(); return this.renewResult; }
   async release() { this.releases++; this.held = false; return true; }
 }
 class FakeProvider implements ProviderPort {
@@ -69,9 +70,16 @@ Deno.test("worker aborta pasos siguientes si pierde el lease", async () => {
   const lease = new FakeLease();
   const provider = new FakeProvider();
   lease.renewResult = false;
+  let signalUploadStarted!: () => void;
+  const uploadStarted = new Promise<void>(resolve => { signalUploadStarted = resolve; });
+  lease.onRenew = async () => { await uploadStarted; };
   const originalUpload = provider.upload.bind(provider);
-  provider.upload = async (...args: Parameters<ProviderPort["upload"]>) => { await new Promise(resolve => setTimeout(resolve, 10)); return originalUpload(...args); };
-  // Force lease loss while the first provider call is in flight; the next step must stop.
+  provider.upload = async (...args: Parameters<ProviderPort["upload"]>) => {
+    signalUploadStarted();
+    await new Promise(resolve => setTimeout(resolve, 1));
+    return originalUpload(...args);
+  };
+  // Let the upload begin, then lose the lease before the worker can submit the task.
   let rejected = false;
   try {
     await runLeasedSeparationWorker({ ...input, heartbeatMs: 1 }, lease, provider, new FakeStorage());

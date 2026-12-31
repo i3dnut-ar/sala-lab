@@ -10,3 +10,19 @@ stack = true
 [functions.sala-separation-worker]
 # Service-to-service calls authenticate through @supabase/server auth: "secret".
 verify_jwt = false
+
+[functions.sala-separation-reaper]
+# Supabase Cron calls this endpoint server-to-server with the secret key.
+verify_jwt = false
+
+[functions.sala-separation-worker-test]
+# LAB-only fake provider; disabled unless SALA_RECOVERY_TEST_ENABLED is explicitly true.
+verify_jwt = false
+
+[functions.sala-separation-reaper-test]
+# LAB-only isolated fixture round-trip; requires SALA_RECOVERY_TEST_ENABLED=true.
+verify_jwt = false
+
+[functions.sala-separation-review-admin]
+# User JWT required; the function additionally checks the server-side admin allowlist.
+verify_jwt = true

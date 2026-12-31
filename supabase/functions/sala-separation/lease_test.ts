@@ -50,3 +50,18 @@ Deno.test("lease adapter: stale ownership returns false and invalid patch is rej
   try { await adapter.updateJob(jobId, token, { lease_token: "attacker" }); } catch { rejected = true; }
   assert(rejected && called, "unapproved patch field rejected before RPC");
 });
+
+Deno.test("lease adapter: fenced upload evidence checkpoints are allowlisted", async () => {
+  const patch = {
+    upload_attempt_id: "33333333-3333-4333-8333-333333333333",
+    upload_started_at: "2026-12-30T23:00:00.000Z",
+    source_sha256: "a".repeat(64),
+    upload_review_required_at: "2026-12-30T23:15:00.000Z",
+  };
+  const adapter = new SupabaseSeparationLeaseAdapter({ async rpc(name, args) {
+    assert(name === "sala_update_separation_job_with_lease", "fenced update RPC expected");
+    assert(JSON.stringify(args.p_patch) === JSON.stringify(patch), "upload evidence patch forwarded unchanged");
+    return { data: true, error: null };
+  }});
+  assert(await adapter.updateJob(jobId, token, patch), "upload evidence checkpoint succeeds");
+});

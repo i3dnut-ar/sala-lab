@@ -1,0 +1,58 @@
+name: SALA LAB — preview administrativa
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/lab-worker-durable-reaper
+    paths:
+      - '.github/workflows/sala-lab-admin-preview.yml'
+      - 'admin/recovery.html'
+      - 'config.js'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: sala-lab-admin-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/feature/lab-worker-durable-reaper'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout rama LAB
+        uses: actions/checkout@v4
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Preparar SALA LAB y el panel administrativo
+        run: |
+          mkdir -p _site/admin
+          cp index.html config.js ventas.js manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png logo-sala.png privacidad.html sw.js _site/
+          cp -R studio _site/studio
+          cp admin/recovery.html _site/admin/recovery.html
+          printf '%s\\n' 'User-agent: *' 'Disallow: /' > _site/robots.txt
+          test -s _site/index.html
+          test -s _site/studio/index.html
+          test -s _site/admin/recovery.html
+
+      - name: Subir artefacto aislado
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      # GitHub's artifact metadata can briefly lag behind a successful upload.
+      - name: Esperar propagación del artefacto de Pages
+        run: sleep 15
+
+      - name: Publicar preview
+        id: deployment
+        uses: actions/deploy-pages@v4
