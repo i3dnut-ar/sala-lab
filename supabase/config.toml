@@ -30,3 +30,7 @@ verify_jwt = true
 [functions.sala-separation-ui-fixture]
 # LAB-only completed-job WAV fixture; service-role only and disabled by default.
 verify_jwt = false
+
+[functions.sala-separation-ui-fixture-reaper]
+# LAB-only server-to-server fixture cleanup; auth: "secret" is enforced by the wrapper.
+verify_jwt = false
