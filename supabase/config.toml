@@ -26,3 +26,7 @@ verify_jwt = false
 [functions.sala-separation-review-admin]
 # User JWT required; the function additionally checks the server-side admin allowlist.
 verify_jwt = true
+
+[functions.sala-separation-single-test]
+# LAB-only one-job LALAL test; withSupabase validates the server secret context.
+verify_jwt = false

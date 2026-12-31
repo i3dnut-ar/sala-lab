@@ -1,0 +1,30 @@
+name: SALA LAB single-test gate validation
+on:
+  push:
+    paths:
+      - 'supabase/functions/sala-separation-single-test/**'
+      - 'supabase/functions/sala-separation/**'
+      - 'supabase/functions/sala-separation-worker/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/sala-lalal-single-test-validation.yml'
+  pull_request:
+    paths:
+      - 'supabase/functions/sala-separation-single-test/**'
+      - 'supabase/functions/sala-separation/**'
+      - 'supabase/functions/sala-separation-worker/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/sala-lalal-single-test-validation.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check isolated endpoint
+        run: deno check supabase/functions/sala-separation-single-test/index.ts supabase/functions/sala-separation-single-test/handler_test.ts
+      - name: Test isolated endpoint gates
+        run: deno test --allow-env supabase/functions/sala-separation-single-test/handler_test.ts
