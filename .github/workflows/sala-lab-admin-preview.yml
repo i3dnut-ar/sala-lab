@@ -5,10 +5,13 @@ on:
   push:
     branches:
       - feature/lab-worker-durable-reaper
+      - feature/lab-studio-lalal-user-flow
     paths:
       - '.github/workflows/sala-lab-admin-preview.yml'
       - 'admin/recovery.html'
       - 'config.js'
+      - 'index.html'
+      - 'studio/**'
 
 permissions:
   contents: read
@@ -21,7 +24,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/feature/lab-worker-durable-reaper'
+    if: github.ref == 'refs/heads/feature/lab-worker-durable-reaper' || github.ref == 'refs/heads/feature/lab-studio-lalal-user-flow'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
