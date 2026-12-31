@@ -16,9 +16,14 @@ Deno.test("resolution requires evidence, bounded note and valid job id", () => {
   assertEquals(validateResolutionInput({...base,job_id:"bad"}), "invalid_resolution_input");
   assertEquals(validateResolutionInput({...base,evidence_reference:""}), "invalid_resolution_input");
   assertEquals(validateResolutionInput({...base,provider_source_id:""}), "provider_source_id_required");
+  assertEquals(validateResolutionInput({...base,note:"   "}), "invalid_resolution_input");
+  assertEquals(validateResolutionInput({...base,evidence_reference:"   "}), "invalid_resolution_input");
+  assertEquals(validateResolutionInput({...base,evidence_reference:"x".repeat(161)}), "invalid_resolution_input");
 });
 Deno.test("retry resolution requires explicit provider confirmation", () => {
   const base = {job_id:"11111111-1111-4111-8111-111111111111",note:"Verificado",evidence_reference:"ticket-123",resolution:"confirmed_not_uploaded"};
   assertEquals(validateResolutionInput(base), "explicit_provider_confirmation_required");
   assertEquals(validateResolutionInput({...base,confirmation:"CONFIRMAR QUE LALAL.AI NO RECIBIÓ EL ARCHIVO"}), null);
+  assertEquals(validateResolutionInput({...base,confirmation:"confirmar que lalal.ai no recibió el archivo"}), "explicit_provider_confirmation_required");
+  assertEquals(validateResolutionInput({...base,confirmation:"CONFIRMAR QUE LALAL.AI NO RECIBIÓ EL ARCHIVO",evidence_reference:"  "}), "invalid_resolution_input");
 });
