@@ -370,6 +370,7 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
 /* Estado de cada pista (v2): sin pista o con error se atenúa el nombre del canal */
 .strip[data-st=empty] .nm,.strip[data-st=error] .nm,.strip[data-st=loading] .nm{opacity:.45}.strip[data-st=error] .nm{text-decoration:line-through}
 </style>
+  <script src="../config.js"></script>
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.jpg?v=2" alt="i3dNut" width="800" height="388"><span>Separador de pistas</span><em>prototipo</em></header>
@@ -389,6 +390,19 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
       <div class="lcdp"><div class="lcd" id="time">0:00 / 0:00</div><div class="song" id="song">Sin tema cargado</div></div>
     </div>
     <div class="bar" id="bar" tabindex="0" aria-label="Posición del tema"><b id="barf"></b></div>
+  </section>
+  <section class="card" id="salaProSeparation" aria-labelledby="salaProTitle">
+    <h2 id="salaProTitle" style="margin:0 0 4px;font:700 22px 'Barlow Condensed'">SALA PRO · Separación de canción</h2>
+    <p class="note" style="margin:0 0 10px">Subí un audio y prepará los cuatro canales para mezclarlos en esta consola.</p>
+    <div class="load">
+      <label class="btn ghost" for="salaSeparationFile">Elegir audio</label>
+      <input id="salaSeparationFile" type="file" accept=".mp3,.m4a,.wav,.ogg,.webm,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm" hidden>
+      <span id="salaSeparationFileName" class="note" style="flex:1 1 180px">Ningún archivo seleccionado</span>
+      <button class="btn fire" id="salaSeparationStart" type="button" disabled>Separar canción</button>
+    </div>
+    <div id="salaSeparationStatus" role="status" aria-live="polite" class="note">Esperando validación de Banda PRO…</div>
+    <div id="salaSeparationProgress" class="prog" hidden><div><span>Proceso</span><i><b id="salaSeparationBar"></b></i><span id="salaSeparationPct">0%</span></div></div>
+    <button class="btn ghost" id="salaSeparationRetry" type="button" hidden>Consultar / reintentar trabajo</button>
   </section>
   <section class="card prog" id="prog" hidden></section>
   <section class="hw ctl" aria-label="Control">
@@ -1217,5 +1231,6 @@ idbOpen().then(async()=>{
 });
 }
 </script>
+<script type="module" src="./sala-pro-separation.js"></script>
 </body>
 </html>
