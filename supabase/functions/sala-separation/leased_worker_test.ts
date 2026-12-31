@@ -7,7 +7,7 @@ function assert(value: unknown, message: string): asserts value { if (!value) th
 class FakeLease implements SeparationLeasePort {
   held = false;
   renewResult = true;
-  onRenew: (() => void) | null = null;
+  onRenew: (() => void | Promise<void>) | null = null;
   claims = 0;
   releases = 0;
   async claim(jobId: string, token: string) {
@@ -16,7 +16,7 @@ class FakeLease implements SeparationLeasePort {
     this.held = true;
     return { id: jobId, lease_token: token, lease_expires_at: new Date(Date.now()+120000).toISOString(), lease_attempts: 1 };
   }
-  async renew() { this.onRenew?.(); return this.renewResult; }
+  async renew() { await this.onRenew?.(); return this.renewResult; }
   async release() { this.releases++; this.held = false; return true; }
 }
 class FakeProvider implements ProviderPort {
