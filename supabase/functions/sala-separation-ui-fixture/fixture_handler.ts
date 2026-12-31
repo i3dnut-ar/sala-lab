@@ -1,6 +1,6 @@
 import { createToneFixtureWav, isValidFixtureIdempotencyKey, validateFixtureCleanupPaths } from "./fixture_logic.ts";
 import { guardFixtureRequest, type FixtureEnv } from "./fixture_request_guard.ts";
-import { classifyExistingFixture, cleanupFixtureResources, fixtureAuthorizationError, recoverConcurrentFixtureCreate } from "./fixture_service.ts";
+import { classifyExistingFixture, cleanupFixtureResources, fixtureAuthorizationError } from "./fixture_service.ts";
 
 const BUCKET = "ensayos-privado";
 const CHANNELS = ["voz", "bateria", "bajo", "resto"] as const;
@@ -123,11 +123,17 @@ export function createFixtureHttpHandler({ admin, env, now = () => new Date(), r
           const { error } = await admin.storage.from(BUCKET).upload(path, createToneFixtureWav(frequencies[i]), { contentType: "audio/wav", upsert: false });
           if (error) throw new Error("fixture_storage_write_failed");
         }
-        const { error } = await admin.from("sala_separation_jobs").update({
-          status: "completed", completed_at: now().toISOString(),
-        }).eq("id", jobId).eq("owner_device_id", deviceId)
-          .eq("recovery_test_fixture", true).eq("status", "uploading");
-        if (error) throw new Error("fixture_job_finalize_failed");
+        let finalizeFailed = false;
+        try {
+          const { error } = await admin.from("sala_separation_jobs").update({
+            status: "completed", completed_at: now().toISOString(),
+          }).eq("id", jobId).eq("owner_device_id", deviceId)
+            .eq("recovery_test_fixture", true).eq("status", "uploading");
+          finalizeFailed = Boolean(error);
+        } catch {
+          finalizeFailed = true;
+        }
+        if (finalizeFailed) throw new Error("fixture_job_finalize_failed");
       } catch (error) {
         // A failed finalize response may be ambiguous: the DB could have committed
         // completed before the connection was lost. Preserve both row and objects;
