@@ -153,7 +153,7 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
     const cleanup = await cleanupFixtureResources(
       paths as string[],
       values => admin.storage.from(BUCKET).remove(values),
-      () => admin.from("sala_separation_jobs").delete()
+      async () => await admin.from("sala_separation_jobs").delete()
         .eq("id", jobId).eq("owner_device_id", deviceId).eq("recovery_test_fixture", true),
     );
     if (cleanup === "storage_failed") return json(500, { error: "fixture_storage_cleanup_failed" }, origin);
