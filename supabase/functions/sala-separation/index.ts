@@ -83,6 +83,35 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
   try { body = await req.json(); } catch { return fail(400, "invalid_json", origin); }
   try {
     const action = body.action, ensayoId = body.ensayo_id, deviceId = body.device_id, deviceToken = body.device_token;
+    if (action === "recover") {
+      if (!validDevice(deviceId) || !validToken(deviceToken)) return fail(400, "invalid_device_credentials", origin);
+      const tokenHash = await sha256Hex(deviceToken);
+      const { data: registered, error: credentialError } = await db.from("sala_push_devices")
+        .select("device_id").eq("device_id", deviceId).eq("token_hash", tokenHash).maybeSingle();
+      if (credentialError || !registered) return fail(403, "device_unauthorized", origin);
+
+      const { data: essays, error: essaysError } = await db.from("ensayos")
+        .select("id,nombre,fecha,duracion,temas,codigo_pro,expira,owner_device_id")
+        .eq("owner_device_id", deviceId).not("codigo_pro", "is", null)
+        .order("fecha", { ascending: false }).limit(10);
+      if (essaysError) return fail(500, "recovery_lookup_failed", origin);
+
+      const items = [];
+      for (const essay of (essays || []) as any[]) {
+        const owner = await authenticateCreator(db, essay.id, deviceId, deviceToken);
+        if (!owner.ok) continue;
+        const { data: jobs, error: jobsError } = await db.from("sala_separation_jobs")
+          .select("id,ensayo_id,source_path,status,error_code,created_at,updated_at,completed_at")
+          .eq("owner_device_id", deviceId).eq("ensayo_id", essay.id)
+          .order("created_at", { ascending: false }).limit(5);
+        if (jobsError) return fail(500, "recovery_jobs_lookup_failed", origin);
+        items.push({
+          ensayo: { id: essay.id, nombre: essay.nombre, fecha: essay.fecha, duracion: essay.duracion, temas: essay.temas },
+          jobs: jobs || [],
+        });
+      }
+      return reply(200, { ok: true, items }, origin);
+    }
     if (!validEnsayoId(ensayoId) || !validDevice(deviceId) || !validToken(deviceToken)) return fail(400, "invalid_device_credentials", origin);
     const auth = await authenticateCreator(db, ensayoId, deviceId, deviceToken);
     if (!auth.ok) {
@@ -99,6 +128,20 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       const start = Number(topic.inicio), end = Number(topic.fin), duration = end - start;
       if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || duration <= 0 || duration > MAX_TOPIC_SECONDS + 3) return fail(422, "source_duration_invalid", origin);
       const selectFields = "id, ensayo_id, source_path, source_duration_seconds, requested_stems, status, estimated_api_minutes, created_at";
+      // Reconciliar por ensayo + archivo antes de usar la clave del cliente:
+      // si el iframe se cerró después de crear el job pero antes de recibir la
+      // respuesta, un reintento no debe crear un segundo trabajo.
+      const { data: sameSource, error: sameSourceError } = await db.from("sala_separation_jobs").select(selectFields)
+        .eq("owner_device_id", deviceId).eq("ensayo_id", ensayoId).eq("source_path", sourcePath)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (sameSourceError) return fail(500, "job_lookup_failed", origin);
+      if (sameSource) {
+        const workerDispatch = scheduleWorkerDispatch(sameSource.id);
+        return reply(200, {
+          ok: true, job: sameSource, reused: true, provider_called: false, minutes_charged: 0,
+          worker_dispatch: workerDispatch ? "scheduled" : "disabled",
+        }, origin);
+      }
       const { data: existing, error: existingError } = await db.from("sala_separation_jobs").select(selectFields)
         .eq("owner_device_id", deviceId).eq("idempotency_key", idempotencyKey).maybeSingle();
       if (existingError) return fail(500, "job_lookup_failed", origin);
