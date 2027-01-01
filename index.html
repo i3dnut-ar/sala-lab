@@ -824,12 +824,20 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
 
-/* Sala Studio: acceso directo desde la barra superior para cuentas PRO */
+/* Sala Studio: acceso estable desde la barra superior para cuentas PRO */
 .studio-top-btn {
-  min-width: auto; padding: 0 12px; white-space: nowrap;
+  flex: 0 0 auto; min-width: 112px; height: 48px; padding: 0 12px;
+  white-space: nowrap; justify-content: center;
   background: linear-gradient(135deg,#d9b85c,#8d6420); color: #17120a;
   font-size: .88rem; font-weight: 900;
 }
+.studio-top-btn.is-verifying { opacity: 1; cursor: progress; }
+.studio-top-btn.is-verifying::after {
+  content: ""; width: 11px; height: 11px; margin-left: 3px; flex: none;
+  border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: studio-spin .7s linear infinite;
+}
+@keyframes studio-spin { to { transform: rotate(360deg); } }
 #studioSheet .sheet-card { width:100%; }
 #studioAccess .wide-btn { min-height: 54px; }
 #studioSheet .sheet-card { width:100%; }
@@ -2738,7 +2746,10 @@ async function openSalaStudio() {
   if (!navigator.onLine || !Cloud.configured() || !Plan.pro || !Plan.pro.codigo) {
     toast('Conectate y validá tu código Banda PRO para abrir Sala Studio.', 4000); return;
   }
-  button.disabled = true; button.textContent = 'Verificando Banda PRO…';
+  button.disabled = true;
+  button.classList.add('is-verifying');
+  button.setAttribute('aria-busy', 'true');
+  button.setAttribute('aria-label', 'Studio: validando acceso PRO');
   try {
     const check = await Cloud.storageAction({ action: 'activate_code', code: Plan.pro.codigo, deviceId: DEVICE_ID });
     if (!check || !check.ok) {
@@ -2760,7 +2771,12 @@ async function openSalaStudio() {
     $('#studioSheet').classList.remove('hidden');
   } catch (error) {
     toast('No se pudo validar el acceso PRO. Revisá tu conexión e intentá nuevamente.', 4500);
-  } finally { button.disabled = false; button.textContent = 'Abrir Sala Studio'; }
+  } finally {
+    button.disabled = false;
+    button.classList.remove('is-verifying');
+    button.removeAttribute('aria-busy');
+    button.setAttribute('aria-label', 'Abrir Sala Studio');
+  }
 }
 function closeSalaStudio() {
   $('#studioSheet').classList.add('hidden');
