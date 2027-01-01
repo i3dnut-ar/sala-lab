@@ -32,5 +32,5 @@ if (![401, 403].includes(worker.status)) {
 }
 console.log("PASS sala-storage: deployed endpoint answered its safe invalid-action guard");
 console.log("PASS sala-separation: deployed endpoint answered its safe credential guard");
-console.log("PASS worker: public publishable key rejected before job processing");
+console.log("PASS worker v2: public publishable key rejected before both server-side gates");
 console.log("No ensayo, job, Storage object, provider request, or LALAL.AI minutes were created or consumed.");
