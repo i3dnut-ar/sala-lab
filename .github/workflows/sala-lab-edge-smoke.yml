@@ -1,0 +1,29 @@
+name: SALA LAB deployed Edge smoke test
+
+on:
+  pull_request:
+    paths:
+      - "config.js"
+      - ".github/workflows/sala-lab-edge-smoke.yml"
+      - "scripts/sala-lab-edge-smoke.mjs"
+  push:
+    branches:
+      - feature/lab-studio-lalal-user-flow
+    paths:
+      - "config.js"
+      - ".github/workflows/sala-lab-edge-smoke.yml"
+      - "scripts/sala-lab-edge-smoke.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check deployed LAB endpoints without creating jobs or calling LALAL.AI
+        run: node scripts/sala-lab-edge-smoke.mjs
