@@ -56,6 +56,7 @@ jobs:
 
             await page.click('#libb');
             check('Mis temas abre', await page.locator('#lib').isVisible());
+            await page.waitForFunction(() => !!document.querySelector('#libl [data-o="demo"]'), null, { timeout: 15000 });
             check('Demo disponible en Mis temas', await page.locator('#libl [data-o="demo"]').count() === 1);
             await page.locator('#libl [data-s="demo"]').click();
             check('Compartir demo abre alternativa de código', await page.locator('#shp').isVisible() || await page.locator('#shc').inputValue().then(v => !!v));
