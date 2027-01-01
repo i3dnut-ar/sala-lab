@@ -2,7 +2,7 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const MAX_DURATION_SECONDS = 9 * 60;
 const CHANNELS = ["Voz", "Batería", "Bajo", "Resto"];
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-const state = { auth: null, file: null, job: null, busy: false };
+const state = { auth: null, file: null, job: null, busy: false, recovering: false, recoveryRun: 0 };
 
 const el = (id) => document.getElementById(id);
 const statusEl = el("salaSeparationStatus");
@@ -117,6 +117,86 @@ function statusLabel(job) {
   return labels[job] || "Estado: " + String(job || "desconocido");
 }
 
+async function recoverExistingWork(auth) {
+  if (!auth || (state.busy && !state.recovering)) return;
+  const recoveryRun = ++state.recoveryRun;
+  state.recovering = true;
+  state.job = null;
+  retryButton.hidden = true;
+  setBusy(true);
+  try {
+    const response = await postFunction("sala-separation", {
+      action: "recover",
+      device_id: auth.deviceId,
+      device_token: auth.deviceToken
+    });
+    if (state.auth !== auth || state.recoveryRun !== recoveryRun) return;
+    const items = Array.isArray(response.items) ? response.items : [];
+    const candidates = items.filter(item => {
+      const topics = Array.isArray(item.ensayo?.temas) ? item.ensayo.temas : [];
+      const validPaths = new Set(topics
+        .filter(topic => topic?.storage_bucket === "ensayos-privado" && typeof topic.storage_path === "string")
+        .map(topic => topic.storage_path));
+      const matchingJobs = Array.isArray(item.jobs)
+        ? item.jobs.filter(job => validPaths.has(job.source_path))
+        : [];
+      const markedTopic = topics.some(topic =>
+        topic?.storage_bucket === "ensayos-privado" &&
+        topic?.studio_source === "sala-pro-studio" &&
+        typeof topic.storage_path === "string");
+      return matchingJobs.length > 0 || markedTopic;
+    });
+    const item = candidates[0];
+    if (!item?.ensayo?.id) {
+      status("Banda PRO validada. No hay audios anteriores para recuperar; elegí una canción para comenzar.");
+      return;
+    }
+    const ensayo = item.ensayo;
+    const topics = Array.isArray(ensayo.temas) ? ensayo.temas : [];
+    const validPaths = new Set(topics
+      .filter(topic => topic?.storage_bucket === "ensayos-privado" && typeof topic.storage_path === "string")
+      .map(topic => topic.storage_path));
+    const existing = Array.isArray(item.jobs)
+      ? item.jobs.filter(job => validPaths.has(job.source_path))[0] || null
+      : null;
+    const topic = existing
+      ? topics.find(entry => entry?.storage_path === existing.source_path)
+      : topics.find(entry => entry?.studio_source === "sala-pro-studio" &&
+          entry?.storage_bucket === "ensayos-privado" && typeof entry.storage_path === "string");
+    const job = {
+      ensayoId: ensayo.id,
+      sourcePath: existing?.source_path || topic?.storage_path || "",
+      idempotencyKey: uuid(),
+      fileName: topic?.nombre || topic?.titulo || ensayo.nombre || "Audio recuperado",
+      jobId: existing?.id || null,
+      recovered: true
+    };
+    if (!job.sourcePath) {
+      status("Encontré el ensayo, pero no pude verificar la ruta del audio. No voy a volver a subirlo automáticamente.");
+      return;
+    }
+    rememberJob(job);
+    if (!existing) {
+      status("Encontré el audio guardado en SALA, pero todavía no tiene un trabajo de separación. Podés reanudarlo sin volver a subir el archivo.");
+      retryButton.hidden = false;
+      return;
+    }
+    if (existing.status === "completed") {
+      await showResults(job, auth);
+      return;
+    }
+    status("Audio recuperado del servidor. " + statusLabel(existing.status) + " Podés consultar el estado sin volver a subirlo.");
+    retryButton.hidden = false;
+  } catch (error) {
+    if (state.auth === auth && state.recoveryRun === recoveryRun) status("Banda PRO validada, pero no se pudo consultar la recuperación: " + (error?.message || "error desconocido"));
+  } finally {
+    if (state.auth === auth && state.recoveryRun === recoveryRun) {
+      state.recovering = false;
+      setBusy(false);
+    }
+  }
+}
+
 async function createOrResumeJob() {
   const job = state.job;
   const response = await postFunction("sala-separation", {
@@ -132,12 +212,13 @@ async function createOrResumeJob() {
   rememberJob(job);
   return response;
 }
-async function showResults(job) {
+async function showResults(job, auth = state.auth) {
   status("Separación terminada. Solicitando acceso privado a los cuatro canales…");
   const response = await postFunction("sala-separation", {
     action: "results", ensayo_id: job.ensayoId, job_id: job.jobId,
-    device_id: state.auth.deviceId, device_token: state.auth.deviceToken
+    device_id: auth.deviceId, device_token: auth.deviceToken
   });
+  if (state.auth !== auth) return;
   if (!response.ready || !Array.isArray(response.files)) throw new Error("El servidor todavía no habilitó los cuatro resultados.");
   const byChannel = new Map(response.files.map(file => [file.channel, file.signedUrl]));
   if (CHANNELS.some(channel => !byChannel.get(channel))) throw new Error("Falta uno de los cuatro canales esperados.");
@@ -146,6 +227,7 @@ async function showResults(job) {
     CHANNELS.map(channel => byChannel.get(channel)),
     { id: job.jobId, name: job.fileName || "Canción separada" }
   );
+  if (state.auth !== auth) return;
   if (!loaded || !loaded.ok) throw new Error(loaded?.mensaje || "La consola no pudo abrir los cuatro canales.");
   progress(100);
   status("Listo: Voz, Batería, Bajo y Resto están cargados en la consola.");
@@ -186,7 +268,8 @@ async function startSeparation() {
   const seconds = Math.max(1, Math.round(duration));
   const topic = {
     n: 1, nombre: file.name.slice(0, 60), inicio: 0, fin: seconds,
-    storage_path: path, storage_bucket: "ensayos-privado", tipo: mime, notas: []
+    storage_path: path, storage_bucket: "ensayos-privado", tipo: mime, notas: [],
+    studio_source: "sala-pro-studio"
   };
   const metadata = {
     nombre: file.name.replace(/\.[^.]+$/, "").slice(0, 120) || "Canción",
@@ -226,7 +309,7 @@ fileInput?.addEventListener("change", () => {
   const file = fileInput.files?.[0] || null;
   state.file = file;
   el("salaSeparationFileName").textContent = file ? file.name + " · " + (file.size / 1048576).toFixed(1) + " MB" : "Ningún archivo seleccionado";
-  setBusy(false);
+  setBusy(state.recovering);
 });
 startButton?.addEventListener("click", async () => {
   if (state.busy) return;
@@ -239,6 +322,15 @@ retryButton?.addEventListener("click", async () => {
   if (!state.job || state.busy || !state.auth) return;
   setBusy(true);
   try {
+    if (state.job.jobId) {
+      const current = await postFunction("sala-separation", {
+        action: "status", ensayo_id: state.job.ensayoId, job_id: state.job.jobId,
+        device_id: state.auth.deviceId, device_token: state.auth.deviceToken
+      });
+      if (current.job?.status === "completed") return await showResults(state.job);
+      status("Estado del trabajo recuperado: " + statusLabel(current.job?.status));
+      return;
+    }
     const created = await createOrResumeJob();
     if (created.worker_dispatch !== "scheduled") {
       const current = await postFunction("sala-separation", {
@@ -267,7 +359,7 @@ window.addEventListener("message", event => {
     return;
   }
   state.auth = { deviceId: data.deviceId, deviceToken: data.deviceToken, proCode: data.proCode.toUpperCase() };
-  status("Banda PRO validada. Elegí una canción para comenzar.");
-  setBusy(false);
+  status("Banda PRO validada. Buscando audios y trabajos anteriores…");
+  void recoverExistingWork(state.auth);
 });
 if (window.parent === window) status("Para usar la separación PRO, abrí Studio desde SALA con Banda PRO activa.");

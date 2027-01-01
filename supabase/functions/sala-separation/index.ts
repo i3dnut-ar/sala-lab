@@ -4,6 +4,7 @@ import { withSupabase } from "npm:@supabase/server@1";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { dispatchSeparationWorker } from "./worker_dispatch.ts";
 import { expectedResultPath, ownsJob, validateResultPaths } from "./results_guard.ts";
+import { buildRecoveryItems, verifyRecoveryItems, type RecoveryEssay, type RecoveryJob } from "./recovery.ts";
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 const BUCKET = "ensayos-privado";
 const DEFAULT_STEMS = ["vocals", "drum", "bass"];
@@ -52,6 +53,20 @@ function findTopic(temas: unknown, path: string) {
   return temas.find((topic: any) => topic && topic.storage_bucket === BUCKET && topic.storage_path === path) || null;
 }
 
+async function privateObjectExists(db: any, path: string): Promise<boolean> {
+  if (typeof path !== "string" || path.length > 300 || path.includes("..")) return false;
+  const separator = path.lastIndexOf("/");
+  if (separator <= 0 || separator === path.length - 1) return false;
+  const folder = path.slice(0, separator);
+  const filename = path.slice(separator + 1);
+  const { data, error } = await db.storage.from(BUCKET).list(folder, {
+    limit: 100,
+    search: filename,
+  });
+  if (error) throw new Error("recovery_storage_lookup_failed");
+  return Array.isArray(data) && data.some((entry: any) => entry?.name === filename);
+}
+
 function scheduleWorkerDispatch(jobId: string): boolean {
   if (
     Deno.env.get("SALA_WORKER_DISPATCH_ENABLED") !== "true" ||
@@ -83,6 +98,45 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
   try { body = await req.json(); } catch { return fail(400, "invalid_json", origin); }
   try {
     const action = body.action, ensayoId = body.ensayo_id, deviceId = body.device_id, deviceToken = body.device_token;
+    if (action === "recover") {
+      if (!validDevice(deviceId) || !validToken(deviceToken)) return fail(400, "invalid_device_credentials", origin);
+      const tokenHash = await sha256Hex(deviceToken);
+      const { data: registered, error: credentialError } = await db.from("sala_push_devices")
+        .select("device_id").eq("device_id", deviceId).eq("token_hash", tokenHash).maybeSingle();
+      if (credentialError || !registered) return fail(403, "device_unauthorized", origin);
+
+      const essays: any[] = [];
+      const pageSize = 250;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: page, error: essaysError } = await db.from("ensayos")
+          .select("id,nombre,fecha,duracion,temas,codigo_pro,expira,owner_device_id")
+          .eq("owner_device_id", deviceId).not("codigo_pro", "is", null)
+          .order("fecha", { ascending: false }).range(offset, offset + pageSize - 1);
+        if (essaysError) return fail(500, "recovery_lookup_failed", origin);
+        essays.push(...(page || []));
+        if (!page || page.length < pageSize) break;
+      }
+
+      const authorizedEssays: RecoveryEssay[] = [];
+      const jobsByEssay = new Map<string, RecoveryJob[]>();
+      for (const essay of (essays || []) as any[]) {
+        const owner = await authenticateCreator(db, essay.id, deviceId, deviceToken);
+        if (!owner.ok) continue;
+        authorizedEssays.push({
+          id: essay.id, nombre: essay.nombre, fecha: essay.fecha,
+          duracion: essay.duracion, temas: essay.temas,
+        });
+        const { data: jobs, error: jobsError } = await db.from("sala_separation_jobs")
+          .select("id,ensayo_id,source_path,status,error_code,created_at,updated_at,completed_at")
+          .eq("owner_device_id", deviceId).eq("ensayo_id", essay.id)
+          .order("created_at", { ascending: false }).limit(5);
+        if (jobsError) return fail(500, "recovery_jobs_lookup_failed", origin);
+        jobsByEssay.set(essay.id, (jobs || []) as RecoveryJob[]);
+      }
+      const candidates = buildRecoveryItems(authorizedEssays, jobsByEssay);
+      const items = await verifyRecoveryItems(candidates, path => privateObjectExists(db, path));
+      return reply(200, { ok: true, items }, origin);
+    }
     if (!validEnsayoId(ensayoId) || !validDevice(deviceId) || !validToken(deviceToken)) return fail(400, "invalid_device_credentials", origin);
     const auth = await authenticateCreator(db, ensayoId, deviceId, deviceToken);
     if (!auth.ok) {
@@ -99,6 +153,20 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       const start = Number(topic.inicio), end = Number(topic.fin), duration = end - start;
       if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || duration <= 0 || duration > MAX_TOPIC_SECONDS + 3) return fail(422, "source_duration_invalid", origin);
       const selectFields = "id, ensayo_id, source_path, source_duration_seconds, requested_stems, status, estimated_api_minutes, created_at";
+      // Reconciliar por ensayo + archivo antes de usar la clave del cliente:
+      // si el iframe se cerró después de crear el job pero antes de recibir la
+      // respuesta, un reintento no debe crear un segundo trabajo.
+      const { data: sameSource, error: sameSourceError } = await db.from("sala_separation_jobs").select(selectFields)
+        .eq("owner_device_id", deviceId).eq("ensayo_id", ensayoId).eq("source_path", sourcePath)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (sameSourceError) return fail(500, "job_lookup_failed", origin);
+      if (sameSource) {
+        const workerDispatch = scheduleWorkerDispatch(sameSource.id);
+        return reply(200, {
+          ok: true, job: sameSource, reused: true, provider_called: false, minutes_charged: 0,
+          worker_dispatch: workerDispatch ? "scheduled" : "disabled",
+        }, origin);
+      }
       const { data: existing, error: existingError } = await db.from("sala_separation_jobs").select(selectFields)
         .eq("owner_device_id", deviceId).eq("idempotency_key", idempotencyKey).maybeSingle();
       if (existingError) return fail(500, "job_lookup_failed", origin);
