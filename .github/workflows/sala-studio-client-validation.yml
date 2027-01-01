@@ -27,6 +27,18 @@ jobs:
           node-version: "22"
       - name: Check Studio client JavaScript syntax
         run: node --check studio/sala-pro-separation.js
+      - name: Check inline Studio scripts syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('studio/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline scripts found in Studio');
+          for (const [index, match] of scripts.entries()) {
+            if (match[1].trim()) new Function(match[1]);
+          }
+          console.log('Validated ' + scripts.length + ' inline script block(s)');
+          NODE
       - name: Verify Studio integration assets
         run: |
           test -s studio/index.html
