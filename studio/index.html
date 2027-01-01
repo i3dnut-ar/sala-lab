@@ -1039,7 +1039,8 @@ async function openTema(t,isNew,opts){opts=opts||{};
  TRK=P.trk;mode=P.mode;dur=P.dur;off=0;barS=-1;SYNC=P.sync||null;ARR=null;
  CUR=t;SUSP=true;try{applySession(se)}finally{SUSP=false}
  $('song').textContent=t.name;SONG=t.name;
- t.updated=Date.now();await queuePut(t);
+ t.updated=Date.now();const saved=await queuePut(t);
+ if(!saved){OPENERR='el tema se abrió, pero IndexedDB no confirmó el guardado';saveFor=t;scheduleSave();toast('No se confirmó el guardado en Mis temas. Se va a reintentar; no cierres Studio todavía.');return false}
  $('lib').hidden=true;kick();
  if(P.sync){const bad=P.trk.filter(k=>k.state==='error');const w=[bad.length?'No se pudo cargar '+bad.map(k=>k.name+' ('+k.err+')').join(', ')+': ese canal queda en silencio.':'',P.sync.aviso].filter(Boolean).join(' ');if(w)toast(w)}
  return true;
@@ -1062,7 +1063,7 @@ $('libl').addEventListener('click',async e=>{const b=e.target.closest('button');
  if(b.dataset.o){if(CUR&&CUR.id===b.dataset.o){$('lib').hidden=true;return}const t=await getT(b.dataset.o);if(t)openTema(t)}
  if(b.dataset.s){const t=CUR&&CUR.id===b.dataset.s?CUR:await getT(b.dataset.s);if(t)shareTema(t)}
  if(b.dataset.d){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='¿Seguro?';return}
-  const id=b.dataset.d;if(CUR&&CUR.id===id)closeTema(); /* v2.2: borrar el tema abierto también lo detiene y libera su audio */
+  const id=b.dataset.d;if(CUR&&CUR.id===id){const closed=await window.i3dSeparador.cerrarTema();if(!closed){toast('No se pudo confirmar el guardado; el tema no se borró.');return}}
   saveQ=saveQ.then(()=>dbDel(id));const ok=await saveQ;toast(ok?'Tema borrado':'No se pudo borrar');libRender()}});
 /* Compartir: archivo .i3dnut con la sesión y el audio.
    Formato v1 (sin cambios): un tema simulado o la demo. Formato v2: kind 'stems' con 4 pistas (null si falta una). */
@@ -1229,7 +1230,7 @@ function closeTema(){if(playing)pause();halt();playing=false;$('play').textConte
 const api={version:'2.2.2-prototipo',loadStems,
  /* Cancela la carga en curso (descargas y decodificación pendiente). Devuelve true si había una. */
  cancelarCarga:()=>{if(!LOADING)return false;cancelLoads('carga cancelada');OPEN++;return true},
- cerrarTema:async()=>{if(!CUR&&!hasAudio())return false;cancelLoads('reemplazada por otro tema');OPEN++;await flushSave();closeTema();return true},
+ cerrarTema:async()=>{if(!CUR&&!hasAudio())return false;cancelLoads('reemplazada por otro tema');OPEN++;const saved=await flushSave();if(saved===false){toast('No se pudo guardar el tema; sigue abierto para evitar perderlo.');return false}closeTema();return true},
  limites:()=>({bytesPorPista:LIM.file,tiempoMaximoMs:LIM.timeout,toleranciaDuracionS:TOL}),
  sincronia:()=>SYNC?Object.assign({},SYNC,{ultimoArranque:ARR}):{ultimoArranque:ARR},
  tracks:()=>TRK.map(k=>({canal:k.name,estado:k.state,duracion:+k.dur.toFixed(3),error:k.err})),
