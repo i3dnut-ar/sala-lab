@@ -48,3 +48,43 @@ export function buildRecoveryItems(
     String(b.jobs[0]?.created_at || b.ensayo.fecha || "")
       .localeCompare(String(a.jobs[0]?.created_at || a.ensayo.fecha || "")));
 }
+
+
+export async function verifyRecoveryItems(
+  items: RecoveryItem[],
+  objectExists: (path: string) => Promise<boolean>,
+): Promise<RecoveryItem[]> {
+  const verified: RecoveryItem[] = [];
+  for (const item of items) {
+    const topics = Array.isArray(item.ensayo.temas)
+      ? item.ensayo.temas as RecoveryTopic[]
+      : [];
+    const jobPaths = new Set(item.jobs.map(job => job.source_path));
+    const retainedTopics: RecoveryTopic[] = [];
+    for (const topic of topics) {
+      if (topic?.storage_bucket !== "ensayos-privado" ||
+          typeof topic.storage_path !== "string") continue;
+      if (jobPaths.has(topic.storage_path)) {
+        retainedTopics.push(topic);
+        continue;
+      }
+      if (topic.studio_source === "sala-pro-studio" &&
+          await objectExists(topic.storage_path)) {
+        retainedTopics.push(topic);
+      }
+    }
+    const retainedPaths = new Set(retainedTopics
+      .filter(topic => typeof topic.storage_path === "string")
+      .map(topic => topic.storage_path as string));
+    const jobs = item.jobs.filter(job => retainedPaths.has(job.source_path));
+    const hasStudioTopic = retainedTopics.some(topic =>
+      topic.studio_source === "sala-pro-studio");
+    if (jobs.length || hasStudioTopic) {
+      verified.push({
+        ensayo: { ...item.ensayo, temas: retainedTopics },
+        jobs,
+      });
+    }
+  }
+  return verified;
+}
