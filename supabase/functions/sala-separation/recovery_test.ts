@@ -1,4 +1,4 @@
-import { buildRecoveryItems, type RecoveryEssay, type RecoveryJob } from "./recovery.ts";
+import { buildRecoveryItems, verifyRecoveryItems, type RecoveryEssay, type RecoveryJob } from "./recovery.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -51,4 +51,24 @@ Deno.test("ordena por fecha del job más reciente y después por fecha del ensay
   const laterEssay = { ...markedEssay, id: "essay-studio-0004", fecha: "2027-01-01T12:00:00.000Z" };
   const items = buildRecoveryItems([legacyEssay, markedEssay, laterEssay], new Map([[legacyEssay.id, [job]]]));
   assert(items[0].ensayo.id === laterEssay.id, "latest Studio essay should be first");
+});
+
+
+Deno.test("no ofrece un tema Studio sin job cuando el objeto privado no existe", async () => {
+  const candidates = buildRecoveryItems([markedEssay], new Map());
+  const items = await verifyRecoveryItems(candidates, async () => false);
+  assert(items.length === 0, "missing Storage object must not be recoverable");
+});
+
+Deno.test("mantiene un tema Studio sin job cuando el objeto privado existe", async () => {
+  const candidates = buildRecoveryItems([markedEssay], new Map());
+  const items = await verifyRecoveryItems(candidates, async path => path === "essay-studio-0002/001-audio.mp3");
+  assert(items.length === 1, "existing private Storage object should be recoverable");
+});
+
+Deno.test("conserva un job coincidente aunque el tema no lleve marca Studio", async () => {
+  const candidates = buildRecoveryItems([legacyEssay], new Map([[legacyEssay.id, [job]]]));
+  const items = await verifyRecoveryItems(candidates, async () => false);
+  assert(items.length === 1 && items[0].jobs[0].id === job.id,
+    "legacy jobs must remain available for status/results recovery");
 });
