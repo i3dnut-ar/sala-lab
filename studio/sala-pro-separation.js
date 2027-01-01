@@ -117,6 +117,54 @@ function statusLabel(job) {
   return labels[job] || "Estado: " + String(job || "desconocido");
 }
 
+async function recoverExistingWork() {
+  if (!state.auth || state.busy) return;
+  try {
+    const response = await postFunction("sala-separation", {
+      action: "recover",
+      device_id: state.auth.deviceId,
+      device_token: state.auth.deviceToken
+    });
+    const items = Array.isArray(response.items) ? response.items : [];
+    const item = items.find(entry => Array.isArray(entry.jobs) && entry.jobs.length) || items[0];
+    if (!item?.ensayo?.id) {
+      status("Banda PRO validada. No hay audios anteriores para recuperar; elegí una canción para comenzar.");
+      return;
+    }
+    const ensayo = item.ensayo;
+    const existing = Array.isArray(item.jobs) && item.jobs.length ? item.jobs[0] : null;
+    const topic = Array.isArray(ensayo.temas)
+      ? ensayo.temas.find(entry => entry?.storage_path === existing?.source_path) || ensayo.temas[0]
+      : null;
+    const job = {
+      ensayoId: ensayo.id,
+      sourcePath: existing?.source_path || topic?.storage_path || "",
+      idempotencyKey: uuid(),
+      fileName: topic?.nombre || topic?.titulo || ensayo.nombre || "Audio recuperado",
+      jobId: existing?.id || null,
+      recovered: true
+    };
+    if (!job.sourcePath) {
+      status("Encontré el ensayo, pero no pude verificar la ruta del audio. No voy a volver a subirlo automáticamente.");
+      return;
+    }
+    rememberJob(job);
+    if (!existing) {
+      status("Encontré el audio guardado en SALA, pero todavía no tiene un trabajo de separación. Podés reanudarlo sin volver a subir el archivo.");
+      retryButton.hidden = false;
+      return;
+    }
+    if (existing.status === "completed") {
+      await showResults(job);
+      return;
+    }
+    status("Audio recuperado del servidor. " + statusLabel(existing.status) + " Podés consultar el estado sin volver a subirlo.");
+    retryButton.hidden = false;
+  } catch (error) {
+    status("Banda PRO validada, pero no se pudo consultar la recuperación: " + (error?.message || "error desconocido"));
+  }
+}
+
 async function createOrResumeJob() {
   const job = state.job;
   const response = await postFunction("sala-separation", {
@@ -239,6 +287,15 @@ retryButton?.addEventListener("click", async () => {
   if (!state.job || state.busy || !state.auth) return;
   setBusy(true);
   try {
+    if (state.job.jobId) {
+      const current = await postFunction("sala-separation", {
+        action: "status", ensayo_id: state.job.ensayoId, job_id: state.job.jobId,
+        device_id: state.auth.deviceId, device_token: state.auth.deviceToken
+      });
+      if (current.job?.status === "completed") return await showResults(state.job);
+      status("Estado del trabajo recuperado: " + statusLabel(current.job?.status));
+      return;
+    }
     const created = await createOrResumeJob();
     if (created.worker_dispatch !== "scheduled") {
       const current = await postFunction("sala-separation", {
@@ -267,7 +324,8 @@ window.addEventListener("message", event => {
     return;
   }
   state.auth = { deviceId: data.deviceId, deviceToken: data.deviceToken, proCode: data.proCode.toUpperCase() };
-  status("Banda PRO validada. Elegí una canción para comenzar.");
+  status("Banda PRO validada. Buscando audios y trabajos anteriores…");
   setBusy(false);
+  void recoverExistingWork();
 });
 if (window.parent === window) status("Para usar la separación PRO, abrí Studio desde SALA con Banda PRO activa.");
