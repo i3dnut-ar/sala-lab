@@ -847,6 +847,13 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     gap: 2px; justify-content: center;
   }
 }
+@media (max-width: 360px) {
+  .topbar { padding-inline: 7px; gap: 4px; }
+  .brand img { height: 21px; }
+  .top-actions { gap: 3px; }
+  .top-actions .pro-btn { padding-inline: 5px; font-size: .7rem; }
+  .top-actions .studio-top-btn { width: 62px; padding-inline: 3px; font-size: .66rem; }
+}
 .studio-top-btn.is-verifying { opacity: 1; cursor: progress; }
 .studio-top-btn.is-verifying::after {
   content: ""; width: 11px; height: 11px; margin-left: 3px; flex: none;
