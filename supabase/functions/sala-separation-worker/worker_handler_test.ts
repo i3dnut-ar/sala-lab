@@ -5,6 +5,7 @@ function assert(value: unknown, message: string): asserts value {
 }
 const enabled = () => ({
   getEnv: (name: string) => ({
+    SALA_WORKER_DISPATCH_ENABLED: "true",
     SALA_LALAL_LIVE_ENABLED: "true",
     LALAL_AI_LICENSE_KEY: "test-license",
   } as Record<string, string>)[name],
@@ -41,6 +42,19 @@ Deno.test("worker HTTP gate remains disabled unless explicit live flag is true",
   const deps = { ...enabled(), getEnv: (name: string) => name === "LALAL_AI_LICENSE_KEY" ? "test-license" : undefined, run: async () => { called = true; return { status: "completed" as const }; } };
   const response = await createWorkerRequestHandler(deps)(request());
   assert(response.status === 423 && !called, "live provider must remain disabled by default");
+});
+
+
+Deno.test("worker HTTP gate requires the independent dispatch flag", async () => {
+  let called = false;
+  const deps = {
+    ...enabled(),
+    getEnv: (name: string) => name === "SALA_LALAL_LIVE_ENABLED" ? "true" :
+      name === "LALAL_AI_LICENSE_KEY" ? "test-license" : undefined,
+    run: async () => { called = true; return { status: "completed" as const }; },
+  };
+  const response = await createWorkerRequestHandler(deps)(request());
+  assert(response.status === 423 && !called, "worker dispatch flag must independently block execution");
 });
 
 Deno.test("worker HTTP gate rejects missing provider key", async () => {
