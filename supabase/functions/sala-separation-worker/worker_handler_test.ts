@@ -59,7 +59,7 @@ Deno.test("worker HTTP gate requires the independent dispatch flag", async () =>
 
 Deno.test("worker HTTP gate rejects missing provider key", async () => {
   let called = false;
-  const deps = { ...enabled(), getEnv: (name: string) => name === "SALA_LALAL_LIVE_ENABLED" ? "true" : undefined, run: async () => { called = true; return { status: "completed" as const }; } };
+  const deps = { ...enabled(), getEnv: (name: string) => name === "SALA_WORKER_DISPATCH_ENABLED" || name === "SALA_LALAL_LIVE_ENABLED" ? "true" : undefined, run: async () => { called = true; return { status: "completed" as const }; } };
   const response = await createWorkerRequestHandler(deps)(request());
   assert(response.status === 503 && !called, "missing key must stop execution");
 });
