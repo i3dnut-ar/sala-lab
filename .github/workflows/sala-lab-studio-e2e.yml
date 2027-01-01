@@ -73,11 +73,20 @@ jobs:
                 barScrollWidth: bar.scrollWidth,
                 studioWidth: rect.width,
                 studioRight: rect.right,
-                studioVisible: rect.width > 0 && rect.right <= window.innerWidth
+                studioVisible: rect.width > 0 && rect.right <= window.innerWidth,
+                buttons: ['btnPro','btnStudioList','btnList','btnSkin'].map(id => {
+                  const r = document.getElementById(id).getBoundingClientRect();
+                  return { id, width: r.width, right: r.right, visible: r.width > 0 && r.right <= window.innerWidth };
+                })
               };
             });
-            const ok = metrics.barScrollWidth <= metrics.barWidth + 1 && metrics.studioVisible &&
-              (width <= 360 ? metrics.studioWidth <= 79 : width <= 430 ? metrics.studioWidth <= 93 : metrics.studioWidth <= 112);
+            const limits = width <= 360
+              ? { btnPro: 77, btnStudioList: 71, btnList: 35, btnSkin: 35 }
+              : width <= 430
+                ? { btnPro: 89, btnStudioList: 83, btnList: 39, btnSkin: 39 }
+                : { btnStudioList: 112 };
+            const controlsFit = metrics.buttons.every(b => b.visible && (limits[b.id] === undefined || b.width <= limits[b.id]));
+            const ok = metrics.barScrollWidth <= metrics.barWidth + 1 && metrics.studioVisible && controlsFit;
             console.log((ok ? 'PASS ' : 'FAIL ') + 'Barra responsive ' + width + 'px — Studio ' +
               metrics.studioWidth.toFixed(1) + 'px; barra ' + metrics.barScrollWidth + '/' + metrics.barWidth);
             if (!ok) throw new Error('Desborde o ancho excesivo de Studio en viewport ' + width + 'px: ' + JSON.stringify(metrics));
