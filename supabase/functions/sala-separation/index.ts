@@ -91,11 +91,17 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         .select("device_id").eq("device_id", deviceId).eq("token_hash", tokenHash).maybeSingle();
       if (credentialError || !registered) return fail(403, "device_unauthorized", origin);
 
-      const { data: essays, error: essaysError } = await db.from("ensayos")
-        .select("id,nombre,fecha,duracion,temas,codigo_pro,expira,owner_device_id")
-        .eq("owner_device_id", deviceId).not("codigo_pro", "is", null)
-        .order("fecha", { ascending: false }).limit(1000);
-      if (essaysError) return fail(500, "recovery_lookup_failed", origin);
+      const essays: any[] = [];
+      const pageSize = 250;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: page, error: essaysError } = await db.from("ensayos")
+          .select("id,nombre,fecha,duracion,temas,codigo_pro,expira,owner_device_id")
+          .eq("owner_device_id", deviceId).not("codigo_pro", "is", null)
+          .order("fecha", { ascending: false }).range(offset, offset + pageSize - 1);
+        if (essaysError) return fail(500, "recovery_lookup_failed", origin);
+        essays.push(...(page || []));
+        if (!page || page.length < pageSize) break;
+      }
 
       const authorizedEssays: RecoveryEssay[] = [];
       const jobsByEssay = new Map<string, RecoveryJob[]>();
