@@ -84,8 +84,13 @@ jobs:
               check('Tocá vos ' + ch, await page.locator('#tv [data-t="' + ch + '"]').getAttribute('aria-pressed') === 'true');
             }
             for (const mem of ['A','B','C','D']) {
-              await page.locator('#mem [data-m="' + mem + '"]').click();
-              check('Memoria ' + mem + ' guarda estado', await page.locator('#mem [data-m="' + mem + '"]').evaluate(e => e.classList.contains('has')));
+              const memory = page.locator('#mem [data-m="' + mem + '"]');
+              await memory.click();
+              await page.waitForFunction((key) => {
+                const button = document.querySelector('#mem [data-m="' + key + '"]');
+                return !!button && button.getAttribute('aria-label')?.includes('(guardada)');
+              }, mem, { timeout: 5000 });
+              check('Memoria ' + mem + ' guarda estado', await memory.evaluate(e => e.classList.contains('has')));
             }
 
             for (const channel of ['0','1','2','3']) {
