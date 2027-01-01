@@ -4,7 +4,7 @@ import { withSupabase } from "npm:@supabase/server@1";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { dispatchSeparationWorker } from "./worker_dispatch.ts";
 import { expectedResultPath, ownsJob, validateResultPaths } from "./results_guard.ts";
-import { buildRecoveryItems, type RecoveryEssay, type RecoveryJob } from "./recovery.ts";
+import { buildRecoveryItems, verifyRecoveryItems, type RecoveryEssay, type RecoveryJob } from "./recovery.ts";
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 const BUCKET = "ensayos-privado";
 const DEFAULT_STEMS = ["vocals", "drum", "bass"];
@@ -51,6 +51,20 @@ async function authenticateCreator(db: any, ensayoId: string, deviceId: string, 
 function findTopic(temas: unknown, path: string) {
   if (!Array.isArray(temas)) return null;
   return temas.find((topic: any) => topic && topic.storage_bucket === BUCKET && topic.storage_path === path) || null;
+}
+
+async function privateObjectExists(db: any, path: string): Promise<boolean> {
+  if (typeof path !== "string" || path.length > 300 || path.includes("..")) return false;
+  const separator = path.lastIndexOf("/");
+  if (separator <= 0 || separator === path.length - 1) return false;
+  const folder = path.slice(0, separator);
+  const filename = path.slice(separator + 1);
+  const { data, error } = await db.storage.from(BUCKET).list(folder, {
+    limit: 100,
+    search: filename,
+  });
+  if (error) throw new Error("recovery_storage_lookup_failed");
+  return Array.isArray(data) && data.some((entry: any) => entry?.name === filename);
 }
 
 function scheduleWorkerDispatch(jobId: string): boolean {
@@ -119,7 +133,8 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
         if (jobsError) return fail(500, "recovery_jobs_lookup_failed", origin);
         jobsByEssay.set(essay.id, (jobs || []) as RecoveryJob[]);
       }
-      const items = buildRecoveryItems(authorizedEssays, jobsByEssay);
+      const candidates = buildRecoveryItems(authorizedEssays, jobsByEssay);
+      const items = await verifyRecoveryItems(candidates, path => privateObjectExists(db, path));
       return reply(200, { ok: true, items }, origin);
     }
     if (!validEnsayoId(ensayoId) || !validDevice(deviceId) || !validToken(deviceToken)) return fail(400, "invalid_device_credentials", origin);
