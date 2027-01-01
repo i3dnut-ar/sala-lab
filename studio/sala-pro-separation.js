@@ -126,7 +126,11 @@ async function recoverExistingWork() {
       device_token: state.auth.deviceToken
     });
     const items = Array.isArray(response.items) ? response.items : [];
-    const item = items[0]; // La consulta devuelve primero el ensayo PRO más reciente.
+    const candidates = items.filter(entry =>
+      (Array.isArray(entry.jobs) && entry.jobs.length) ||
+      (Array.isArray(entry.ensayo?.temas) && entry.ensayo.temas.some(topic => topic?.studio_source === "sala-pro-studio"))
+    );
+    const item = candidates[0]; // Ensayos Studio primero; nunca restaurar una grabación ajena al flujo.
     if (!item?.ensayo?.id) {
       status("Banda PRO validada. No hay audios anteriores para recuperar; elegí una canción para comenzar.");
       return;
@@ -234,7 +238,8 @@ async function startSeparation() {
   const seconds = Math.max(1, Math.round(duration));
   const topic = {
     n: 1, nombre: file.name.slice(0, 60), inicio: 0, fin: seconds,
-    storage_path: path, storage_bucket: "ensayos-privado", tipo: mime, notas: []
+    storage_path: path, storage_bucket: "ensayos-privado", tipo: mime, notas: [],
+    studio_source: "sala-pro-studio"
   };
   const metadata = {
     nombre: file.name.replace(/\.[^.]+$/, "").slice(0, 120) || "Canción",
