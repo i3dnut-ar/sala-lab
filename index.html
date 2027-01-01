@@ -3367,6 +3367,11 @@ $('#btnDeleteSession').addEventListener('click', async () => {
   applyPlanUI();
   Plan.revalidate();                        // si hay internet, confirma que el código siga vigente
   const qs = new URLSearchParams(location.search);
+  // Deep link seguro: conserva la validación Banda PRO y entrega credenciales a Studio sólo por postMessage.
+  if (qs.get('studio') === '1') {
+    if (Plan.isPro()) setTimeout(() => openSalaStudio(), 250);
+    else setTimeout(() => openPro('Validá tu código Banda PRO para abrir Sala Studio.'), 250);
+  }
   if (qs.get('pago')) setTimeout(() => Pago.alVolver(qs.get('pago'), qs.get('estado')), 300);
   else if (Pago.pend) Pago.poll();
   const sharedId = qs.get('ensayo');
