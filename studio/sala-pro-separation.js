@@ -2,7 +2,7 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const MAX_DURATION_SECONDS = 9 * 60;
 const CHANNELS = ["Voz", "Batería", "Bajo", "Resto"];
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-const state = { auth: null, file: null, job: null, busy: false, recovering: false };
+const state = { auth: null, file: null, job: null, busy: false, recovering: false, recoveryRun: 0 };
 
 const el = (id) => document.getElementById(id);
 const statusEl = el("salaSeparationStatus");
@@ -117,10 +117,12 @@ function statusLabel(job) {
   return labels[job] || "Estado: " + String(job || "desconocido");
 }
 
-async function recoverExistingWork() {
-  const auth = state.auth;
-  if (!auth || state.busy) return;
+async function recoverExistingWork(auth) {
+  if (!auth || (state.busy && !state.recovering)) return;
+  const recoveryRun = ++state.recoveryRun;
   state.recovering = true;
+  state.job = null;
+  retryButton.hidden = true;
   setBusy(true);
   try {
     const response = await postFunction("sala-separation", {
@@ -128,7 +130,7 @@ async function recoverExistingWork() {
       device_id: auth.deviceId,
       device_token: auth.deviceToken
     });
-    if (state.auth !== auth) return;
+    if (state.auth !== auth || state.recoveryRun !== recoveryRun) return;
     const items = Array.isArray(response.items) ? response.items : [];
     const candidates = items.filter(item => {
       const topics = Array.isArray(item.ensayo?.temas) ? item.ensayo.temas : [];
@@ -180,15 +182,15 @@ async function recoverExistingWork() {
       return;
     }
     if (existing.status === "completed") {
-      await showResults(job);
+      await showResults(job, auth);
       return;
     }
     status("Audio recuperado del servidor. " + statusLabel(existing.status) + " Podés consultar el estado sin volver a subirlo.");
     retryButton.hidden = false;
   } catch (error) {
-    if (state.auth === auth) status("Banda PRO validada, pero no se pudo consultar la recuperación: " + (error?.message || "error desconocido"));
+    if (state.auth === auth && state.recoveryRun === recoveryRun) status("Banda PRO validada, pero no se pudo consultar la recuperación: " + (error?.message || "error desconocido"));
   } finally {
-    if (state.auth === auth) {
+    if (state.auth === auth && state.recoveryRun === recoveryRun) {
       state.recovering = false;
       setBusy(false);
     }
@@ -210,12 +212,13 @@ async function createOrResumeJob() {
   rememberJob(job);
   return response;
 }
-async function showResults(job) {
+async function showResults(job, auth = state.auth) {
   status("Separación terminada. Solicitando acceso privado a los cuatro canales…");
   const response = await postFunction("sala-separation", {
     action: "results", ensayo_id: job.ensayoId, job_id: job.jobId,
-    device_id: state.auth.deviceId, device_token: state.auth.deviceToken
+    device_id: auth.deviceId, device_token: auth.deviceToken
   });
+  if (state.auth !== auth) return;
   if (!response.ready || !Array.isArray(response.files)) throw new Error("El servidor todavía no habilitó los cuatro resultados.");
   const byChannel = new Map(response.files.map(file => [file.channel, file.signedUrl]));
   if (CHANNELS.some(channel => !byChannel.get(channel))) throw new Error("Falta uno de los cuatro canales esperados.");
@@ -356,6 +359,6 @@ window.addEventListener("message", event => {
   }
   state.auth = { deviceId: data.deviceId, deviceToken: data.deviceToken, proCode: data.proCode.toUpperCase() };
   status("Banda PRO validada. Buscando audios y trabajos anteriores…");
-  void recoverExistingWork();
+  void recoverExistingWork(state.auth);
 });
 if (window.parent === window) status("Para usar la separación PRO, abrí Studio desde SALA con Banda PRO activa.");
