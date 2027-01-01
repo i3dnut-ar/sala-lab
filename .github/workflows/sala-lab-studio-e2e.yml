@@ -201,7 +201,7 @@ jobs:
               return tracks.length === 4 && tracks.every(track => track.estado === 'ok');
             }, null, { timeout: 15000 });
             check('Los cuatro stems se recuperan al reabrir', await page.evaluate(() => window.i3dSeparador.tracks().every(track => track.estado === 'ok')));
-            await page.click('#libx');
+            // Abrir un tema cierra automáticamente el panel Mis temas.
 
             check('No hay llamada automática al proveedor', errors.every(x => !/lalal/i.test(x)));
 
