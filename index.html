@@ -2767,8 +2767,11 @@ function closeSalaStudio() {
   $('#studioFrame').src = 'about:blank';
 }
 $('#btnStudioList').addEventListener('click', openSalaStudio);
-$('#studioClose').addEventListener('click', closeSalaStudio);
-$('#studioSheet').addEventListener('click', e => { if (e.target.id === 'studioSheet') closeSalaStudio(); });
+// El contenedor Studio está al final del documento; enlazar al terminar de parsear el HTML.
+document.addEventListener('DOMContentLoaded', () => {
+  $('#studioClose')?.addEventListener('click', closeSalaStudio);
+  $('#studioSheet')?.addEventListener('click', e => { if (e.target.id === 'studioSheet') closeSalaStudio(); });
+}, { once: true });
 
 /* =====================================================================
    💳 COBRO AUTOMÁTICO con Mercado Pago (Edge Function mp-webhook)
