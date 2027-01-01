@@ -1,0 +1,56 @@
+name: SALA PRO STUDIO — preview LAB
+
+on:
+  push:
+    branches:
+      - feature/lab-studio-lalal-user-flow
+    paths:
+      - ".github/workflows/sala-lab-studio-preview.yml"
+      - "index.html"
+      - "config.js"
+      - "studio/**"
+      - "logo-sala.png"
+      - "manifest.webmanifest"
+      - "sw.js"
+      - "privacidad.html"
+      - "icon-192.png"
+      - "icon-512.png"
+      - "apple-touch-icon.png"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: sala-lab-studio-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout rama LAB
+        uses: actions/checkout@v4
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Preparar sitio LAB sin panel administrativo ni documentación interna
+        run: |
+          mkdir -p _site
+          cp index.html config.js logo-sala.png manifest.webmanifest sw.js privacidad.html icon-192.png icon-512.png apple-touch-icon.png _site/
+          cp -R studio _site/studio
+          printf '%s\\n' 'User-agent: *' 'Disallow: /' > _site/robots.txt
+
+      - name: Subir artefacto de Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Publicar preview LAB
+        id: deployment
+        uses: actions/deploy-pages@v4
