@@ -367,6 +367,22 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
  .meter{width:10px}
  .scale{width:30px;font-size:13px}
 }
+/* Transporte fijo en móvil: play/stop y progreso accesibles mientras se mezcla, sin alterar escritorio. */
+@media (max-width:700px){
+ .hw[aria-label="Transporte"]{
+  position:fixed;
+  z-index:35;
+  left:8px;
+  right:8px;
+  bottom:max(8px,env(safe-area-inset-bottom));
+  width:auto;
+  margin:0 auto;
+  padding:9px 10px 8px;
+  gap:7px;
+  box-shadow:0 -5px 22px rgba(0,0,0,.62),0 0 0 1px #000;
+ }
+ .wrap{padding-bottom:170px}
+}
 /* Estado de cada pista (v2): sin pista o con error se atenúa el nombre del canal */
 .strip[data-st=empty] .nm,.strip[data-st=error] .nm,.strip[data-st=loading] .nm{opacity:.45}.strip[data-st=error] .nm{text-decoration:line-through}
 </style>
