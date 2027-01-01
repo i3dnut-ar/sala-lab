@@ -5,6 +5,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { dispatchSeparationWorker } from "./worker_dispatch.ts";
 import { expectedResultPath, ownsJob, validateResultPaths } from "./results_guard.ts";
 import { buildRecoveryItems, verifyRecoveryItems, type RecoveryEssay, type RecoveryJob } from "./recovery.ts";
+import { canRebindRecoveryCredential } from "./recovery_auth.ts";
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 const BUCKET = "ensayos-privado";
 const DEFAULT_STEMS = ["vocals", "drum", "bass"];
@@ -99,11 +100,25 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
   try {
     const action = body.action, ensayoId = body.ensayo_id, deviceId = body.device_id, deviceToken = body.device_token;
     if (action === "recover") {
-      if (!validDevice(deviceId) || !validToken(deviceToken)) return fail(400, "invalid_device_credentials", origin);
+      const proCodeValue = typeof body.pro_code === "string" ? body.pro_code.trim().toUpperCase() : "";
+      if (!validDevice(deviceId) || !validToken(deviceToken) ||
+          !/^[A-Z0-9-]{4,40}$/.test(proCodeValue)) {
+        return fail(400, "invalid_device_credentials", origin);
+      }
+
+      // The installed PWA can retain DEVICE_ID while its local push token is
+      // regenerated (e.g. after storage reset). Re-bind only when the supplied
+      // active PRO code already lists this exact device. Never add a device here.
+      const { data: proCode, error: proError } = await db.from("codigos_pro")
+        .select("activo,vencimiento,dispositivos").eq("codigo", proCodeValue).maybeSingle();
+      if (proError || !proCode || !canRebindRecoveryCredential(proCode, deviceId)) {
+        return fail(403, "device_unauthorized", origin);
+      }
       const tokenHash = await sha256Hex(deviceToken);
-      const { data: registered, error: credentialError } = await db.from("sala_push_devices")
-        .select("device_id").eq("device_id", deviceId).eq("token_hash", tokenHash).maybeSingle();
-      if (credentialError || !registered) return fail(403, "device_unauthorized", origin);
+      const { error: credentialError } = await db.from("sala_push_devices").upsert({
+        device_id: deviceId, token_hash: tokenHash, updated_at: new Date().toISOString(),
+      }, { onConflict: "device_id" });
+      if (credentialError) return fail(503, "device_credential_refresh_failed", origin);
 
       const essays: any[] = [];
       const pageSize = 250;
