@@ -34,6 +34,25 @@ jobs:
           const url = process.env.STUDIO_URL;
           const browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
           const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+          // Primero validar la app principal SALA: el botón PRO debe abrir su panel.
+          const rootPage = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+          const rootErrors = [];
+          rootPage.on('pageerror', e => rootErrors.push(e.message));
+          rootPage.on('console', m => { if (m.type() === 'error' && !/favicon|fonts\\.g/i.test(m.text())) rootErrors.push(m.text()); });
+          const rootResponse = await rootPage.goto('https://i3dnut-ar.github.io/sala-lab/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+          if (rootResponse?.status() !== 200) throw new Error('SALA root HTTP ' + rootResponse?.status());
+          await rootPage.waitForSelector('#btnPro', { timeout: 20000 });
+          await rootPage.locator('#btnPro').click();
+          await rootPage.waitForTimeout(250);
+          const proVisible = await rootPage.locator('#proSheet').isVisible();
+          console.log((proVisible ? 'PASS ' : 'FAIL ') + 'Botón Banda PRO abre el panel' + (rootErrors.length ? ' — ' + rootErrors.join(' | ') : ''));
+          if (!proVisible) throw new Error('El botón Banda PRO no abrió #proSheet. Errores: ' + (rootErrors.join(' | ') || 'ninguno registrado'));
+          if (rootErrors.length) throw new Error('Errores JavaScript en SALA principal: ' + rootErrors.join(' | '));
+          await rootPage.locator('#proClose').click();
+          if (await rootPage.locator('#proSheet').isVisible()) throw new Error('El panel Banda PRO no se cierra');
+          console.log('PASS Panel Banda PRO cierra correctamente');
+          await rootPage.close();
+
           const errors = [];
           const results = [];
           page.on('pageerror', e => errors.push(e.message));
