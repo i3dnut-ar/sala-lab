@@ -32,5 +32,7 @@ jobs:
         run: node --check studio/sala-pro-separation.js
       - name: Check separation Edge Function
         run: deno check --no-lock supabase/functions/sala-separation/index.ts
+      - name: Run Studio recovery selector tests
+        run: deno test --no-lock supabase/functions/sala-separation/recovery_test.ts
       - name: Run separation tests
         run: deno test --no-lock supabase/functions/sala-separation/pipeline_test.ts supabase/functions/sala-separation/worker_dispatch_test.ts supabase/functions/sala-separation/adapters_test.ts supabase/functions/sala-separation/lalal_adapter_test.ts supabase/functions/sala-separation/supabase_storage_adapter_test.ts supabase/functions/sala-separation/lease_test.ts supabase/functions/sala-separation/leased_worker_test.ts supabase/functions/sala-separation/results_guard_test.ts
