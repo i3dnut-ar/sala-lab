@@ -6,6 +6,10 @@ on:
       - feature/lab-studio-lalal-user-flow
     paths:
       - ".github/workflows/sala-lab-studio-e2e.yml"
+      - "index.html"
+      - "config.js"
+      - "ventas.js"
+      - "studio/**"
   workflow_dispatch:
 
 permissions:
@@ -37,8 +41,10 @@ jobs:
           // Primero validar la app principal SALA: el botón PRO debe abrir su panel.
           const rootPage = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
           const rootErrors = [];
-          rootPage.on('pageerror', e => rootErrors.push(e.message));
+          rootPage.on('pageerror', e => rootErrors.push((e.stack || e.message).replace(/\\n/g, ' | ')));
           rootPage.on('console', m => { if (m.type() === 'error' && !/favicon|fonts\\.g/i.test(m.text())) rootErrors.push(m.text()); });
+          rootPage.on('response', r => { if (r.status() >= 400) rootErrors.push('HTTP ' + r.status() + ' ' + r.url()); });
+          rootPage.on('requestfailed', r => rootErrors.push('REQUEST FAILED ' + r.url() + ' — ' + r.failure()?.errorText));
           const rootResponse = await rootPage.goto('https://i3dnut-ar.github.io/sala-lab/', { waitUntil: 'domcontentloaded', timeout: 60000 });
           if (rootResponse?.status() !== 200) throw new Error('SALA root HTTP ' + rootResponse?.status());
           await rootPage.waitForSelector('#btnPro', { timeout: 20000 });
