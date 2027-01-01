@@ -4,6 +4,7 @@ import { withSupabase } from "npm:@supabase/server@1";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { dispatchSeparationWorker } from "./worker_dispatch.ts";
 import { expectedResultPath, ownsJob, validateResultPaths } from "./results_guard.ts";
+import { buildRecoveryItems, type RecoveryEssay, type RecoveryJob } from "./recovery.ts";
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 const BUCKET = "ensayos-privado";
 const DEFAULT_STEMS = ["vocals", "drum", "bass"];
@@ -93,23 +94,26 @@ Deno.serve(withSupabase({ auth: "publishable", cors: "disabled" }, async (req, c
       const { data: essays, error: essaysError } = await db.from("ensayos")
         .select("id,nombre,fecha,duracion,temas,codigo_pro,expira,owner_device_id")
         .eq("owner_device_id", deviceId).not("codigo_pro", "is", null)
-        .order("fecha", { ascending: false }).limit(10);
+        .order("fecha", { ascending: false }).limit(1000);
       if (essaysError) return fail(500, "recovery_lookup_failed", origin);
 
-      const items = [];
+      const authorizedEssays: RecoveryEssay[] = [];
+      const jobsByEssay = new Map<string, RecoveryJob[]>();
       for (const essay of (essays || []) as any[]) {
         const owner = await authenticateCreator(db, essay.id, deviceId, deviceToken);
         if (!owner.ok) continue;
+        authorizedEssays.push({
+          id: essay.id, nombre: essay.nombre, fecha: essay.fecha,
+          duracion: essay.duracion, temas: essay.temas,
+        });
         const { data: jobs, error: jobsError } = await db.from("sala_separation_jobs")
           .select("id,ensayo_id,source_path,status,error_code,created_at,updated_at,completed_at")
           .eq("owner_device_id", deviceId).eq("ensayo_id", essay.id)
           .order("created_at", { ascending: false }).limit(5);
         if (jobsError) return fail(500, "recovery_jobs_lookup_failed", origin);
-        items.push({
-          ensayo: { id: essay.id, nombre: essay.nombre, fecha: essay.fecha, duracion: essay.duracion, temas: essay.temas },
-          jobs: jobs || [],
-        });
+        jobsByEssay.set(essay.id, (jobs || []) as RecoveryJob[]);
       }
+      const items = buildRecoveryItems(authorizedEssays, jobsByEssay);
       return reply(200, { ok: true, items }, origin);
     }
     if (!validEnsayoId(ensayoId) || !validDevice(deviceId) || !validToken(deviceToken)) return fail(400, "invalid_device_credentials", origin);
