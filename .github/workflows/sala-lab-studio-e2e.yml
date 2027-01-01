@@ -200,6 +200,37 @@ jobs:
             check('Separación protegida sin Banda PRO', await start.isDisabled(), 'botón deshabilitado sin autenticación');
             check('Reintento protegido sin trabajo', await page.locator('#salaSeparationRetry').isHidden());
 
+            // Persistencia E2E: guardar un estado compuesto, recargar y comparar los valores recuperados.
+            const testStrip = page.locator('.strip[data-i="0"]');
+            const testFader = testStrip.locator('.track');
+            await testFader.focus(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+            const persistedFader = Number(await testFader.getAttribute('aria-valuenow'));
+            await testStrip.locator('.lcr [data-p="1"]').click();
+            await testStrip.locator('.m').click();
+            await page.locator('#cal [data-r="-10"]').click();
+            await page.locator('#tv [data-t="0"]').click();
+            const eqKnob = page.locator('#eq .eqc').first().locator('.knob');
+            await testStrip.locator('.eqb').click();
+            await eqKnob.focus(); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
+            const persistedEq = Number(await eqKnob.getAttribute('aria-valuenow'));
+            await page.click('#eqx');
+            await page.waitForTimeout(900);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.waitForSelector('#play', { timeout: 15000 });
+            await page.click('#libb');
+            await page.locator('#libl [data-o="demo"]').click();
+            await page.waitForFunction(() => document.querySelector('#song')?.textContent.includes('Demo i3dNut'), null, { timeout: 10000 });
+            const restoredFader = Number(await page.locator('.strip[data-i="0"] .track').getAttribute('aria-valuenow'));
+            check('Persistencia exacta del fader tras recarga', restoredFader === persistedFader, persistedFader + ' → ' + restoredFader);
+            check('Persistencia del paneo derecho tras recarga', await page.locator('.strip[data-i="0"] .lcr [data-p="1"]').getAttribute('aria-pressed') === 'true');
+            check('Persistencia de Mute tras recarga', await page.locator('.strip[data-i="0"] .m').getAttribute('aria-pressed') === 'true');
+            check('Persistencia de calibración -10 dBFS tras recarga', await page.locator('#cal [data-r="-10"]').getAttribute('aria-pressed') === 'true');
+            check('Persistencia de Tocá vos tras recarga', await page.locator('#tv [data-t="0"]').getAttribute('aria-pressed') === 'true');
+            await page.locator('.strip[data-i="0"] .eqb').click();
+            const restoredEq = Number(await page.locator('#eq .eqc').first().locator('.knob').getAttribute('aria-valuenow'));
+            check('Persistencia exacta de EQ tras recarga', restoredEq === persistedEq, persistedEq + ' → ' + restoredEq);
+            await page.click('#eqx');
+
             // Simular una separación terminada con cuatro WAV válidos y comprobar persistencia real en IndexedDB.
             const persistedId = 'e2e-stems-' + '${{ github.run_id }}';
             const saved = await page.evaluate(async (id) => {
