@@ -832,31 +832,45 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
   font-size: .88rem; font-weight: 900;
 }
 /* Ajuste compacto de la barra superior en teléfonos: evita recortes horizontales. */
+/* Barra superior responsive: cuatro controles proporcionados sin desbordar el logo. */
 @media (max-width: 430px) {
-  .topbar { padding: 8px 10px; gap: 6px; }
-  .brand img { height: 25px; }
-  .top-actions { flex: 0 1 auto; min-width: 0; gap: 4px; }
+  .topbar { padding: 8px 10px; gap: 6px; justify-content: space-between; }
+  .brand { flex: 0 1 auto; min-width: 0; }
+  .brand img { height: 25px; width: auto; max-width: 88px; object-fit: contain; }
+  .top-actions { flex: 0 0 auto; min-width: 0; gap: 4px; }
   .top-actions .icon-btn {
-    flex: 0 0 auto; min-width: 36px; height: 40px; padding: 0 7px;
-    border-radius: 10px; font-size: .82rem; gap: 3px;
+    box-sizing: border-box; flex: 0 0 auto; min-width: 36px;
+    height: 40px; padding: 0 5px; border-radius: 10px;
+    font-size: .76rem; gap: 3px; justify-content: center;
   }
-  .top-actions .pro-btn { font-size: .78rem; }
+  .top-actions #btnPro {
+    width: 88px; min-width: 88px; max-width: 88px;
+    padding: 0 4px; font-size: .76rem;
+  }
   .top-actions #btnStudioList {
-    box-sizing: border-box; width: 92px !important; min-width: 92px !important;
-    max-width: 92px !important; flex: 0 0 92px !important;
+    width: 82px !important; min-width: 82px !important;
+    max-width: 82px !important; flex: 0 0 82px !important;
     height: 40px; padding: 0 4px; font-size: .72rem;
     gap: 2px; justify-content: center; overflow: hidden;
   }
+  .top-actions #btnList,
+  .top-actions #btnSkin { width: 38px; min-width: 38px; max-width: 38px; padding: 0; }
 }
 @media (max-width: 360px) {
   .topbar { padding-inline: 7px; gap: 4px; }
-  .brand img { height: 21px; }
+  .brand img { height: 21px; max-width: 70px; }
   .top-actions { gap: 3px; }
-  .top-actions .pro-btn { padding-inline: 5px; font-size: .7rem; }
-  .top-actions #btnStudioList {
-    width: 78px !important; min-width: 78px !important; max-width: 78px !important;
-    flex-basis: 78px !important; padding-inline: 3px; font-size: .66rem;
+  .top-actions #btnPro {
+    width: 76px; min-width: 76px; max-width: 76px;
+    font-size: .68rem; padding-inline: 3px;
   }
+  .top-actions #btnStudioList {
+    width: 70px !important; min-width: 70px !important;
+    max-width: 70px !important; flex-basis: 70px !important;
+    padding-inline: 2px; font-size: .64rem;
+  }
+  .top-actions #btnList,
+  .top-actions #btnSkin { width: 34px; min-width: 34px; max-width: 34px; }
 }
 .studio-top-btn.is-verifying { opacity: 1; cursor: progress; }
 .studio-top-btn.is-verifying::after {
