@@ -227,6 +227,7 @@ async function showResults(job, auth = state.auth) {
     CHANNELS.map(channel => byChannel.get(channel)),
     { id: job.jobId, name: job.fileName || "Canción separada" }
   );
+  if (state.auth !== auth) return;
   if (!loaded || !loaded.ok) throw new Error(loaded?.mensaje || "La consola no pudo abrir los cuatro canales.");
   progress(100);
   status("Listo: Voz, Batería, Bajo y Resto están cargados en la consola.");
