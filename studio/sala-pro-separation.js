@@ -144,7 +144,7 @@ async function showResults(job) {
   status("Cargando Voz, Batería, Bajo y Resto en la consola…");
   const loaded = await window.i3dSeparador.loadStems(
     CHANNELS.map(channel => byChannel.get(channel)),
-    { name: job.fileName || "Canción separada" }
+    { id: job.jobId, name: job.fileName || "Canción separada" }
   );
   if (!loaded || !loaded.ok) throw new Error(loaded?.mensaje || "La consola no pudo abrir los cuatro canales.");
   progress(100);
