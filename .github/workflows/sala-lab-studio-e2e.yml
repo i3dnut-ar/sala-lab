@@ -217,6 +217,20 @@ jobs:
             await page.waitForTimeout(900);
             await page.reload({ waitUntil: 'domcontentloaded' });
             await page.waitForSelector('#play', { timeout: 15000 });
+            await page.waitForFunction(() => window.i3dSeparador?.estado()?.almacenamiento === 'lista', null, { timeout: 15000 });
+            const dbSession = await page.evaluate(() => new Promise((resolve, reject) => {
+              const req = indexedDB.open('i3d-separador', 2);
+              req.onerror = () => reject(req.error || new Error('No se pudo abrir IndexedDB para diagnóstico'));
+              req.onsuccess = () => {
+                const db = req.result;
+                const tx = db.transaction('temas', 'readonly');
+                const get = tx.objectStore('temas').get('demo');
+                get.onsuccess = () => { resolve(get.result?.session || null); db.close(); };
+                get.onerror = () => { reject(get.error || new Error('No se pudo leer la sesión demo')); db.close(); };
+              };
+            }));
+            check('IndexedDB conserva el fader editado', Number(dbSession?.st?.[0]?.v) === persistedFader / 100, JSON.stringify({ esperado: persistedFader / 100, guardado: dbSession?.st?.[0]?.v }));
+            check('IndexedDB conserva el EQ editado', Number(dbSession?.st?.[0]?.eq?.[0]) === persistedEq, JSON.stringify({ esperado: persistedEq, guardado: dbSession?.st?.[0]?.eq?.[0] }));
             await page.click('#libb');
             await page.locator('#libl [data-o="demo"]').click();
             await page.waitForFunction(() => document.querySelector('#song')?.textContent.includes('Demo i3dNut'), null, { timeout: 10000 });
