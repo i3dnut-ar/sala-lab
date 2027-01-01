@@ -8,6 +8,7 @@ on:
       - ".github/workflows/sala-lab-studio-preview.yml"
       - "index.html"
       - "config.js"
+      - "ventas.js"
       - "studio/**"
       - "logo-sala.png"
       - "manifest.webmanifest"
@@ -42,7 +43,7 @@ jobs:
       - name: Preparar sitio LAB con lista permitida de archivos
         run: |
           mkdir -p _site/studio
-          cp index.html config.js logo-sala.png manifest.webmanifest sw.js privacidad.html icon-192.png icon-512.png apple-touch-icon.png _site/
+          cp index.html config.js ventas.js logo-sala.png manifest.webmanifest sw.js privacidad.html icon-192.png icon-512.png apple-touch-icon.png _site/
           cp studio/index.html studio/logo.jpg studio/sala-pro-separation.js _site/studio/
           printf '%s\\n' 'User-agent: *' 'Disallow: /' > _site/robots.txt
 
@@ -64,6 +65,7 @@ jobs:
           if (!base) throw new Error('GitHub Pages no devolvió page_url');
           const checks = [
             ['', 200, /i3dNut/i],
+            ['ventas.js', 200, /PRO_PRECIO|VENTAS|MP_LINK/],
             ['?studio=1', 200, /studio=.?1|openSalaStudio/i],
             ['studio/', 200, /i3dNut SALA PRO STUDIO/i],
             ['studio/sala-pro-separation.js', 200, /sala-storage|sala-separation/i],
