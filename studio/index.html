@@ -1061,7 +1061,7 @@ $('lib').addEventListener('click',e=>{if(e.target===$('lib'))$('lib').hidden=tru
 $('libl').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(!dbOk()){toast(dbMsg());return}
  if(b.dataset.o){if(CUR&&CUR.id===b.dataset.o){$('lib').hidden=true;return}const t=await getT(b.dataset.o);if(t)openTema(t)}
- if(b.dataset.s){const t=CUR&&CUR.id===b.dataset.s?CUR:await getT(b.dataset.s);if(t)shareTema(t)}
+ if(b.dataset.s){const t=CUR&&CUR.id===b.dataset.s?CUR:await getT(b.dataset.s);if(t){try{await shareTema(t)}catch(err){toast('No se pudo exportar: '+((err&&err.message)||'error inesperado'))}}}
  if(b.dataset.d){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='¿Seguro?';return}
   const id=b.dataset.d;if(CUR&&CUR.id===id){const closed=await window.i3dSeparador.cerrarTema();if(!closed){toast('No se pudo confirmar el guardado; el tema no se borró.');return}}
   saveQ=saveQ.then(()=>dbDel(id));const ok=await saveQ;toast(ok?'Tema borrado':'No se pudo borrar');libRender()}});
@@ -1082,11 +1082,16 @@ async function shareTema(t){
  const base={app:'i3dNut Separador',name:t.name,kind:t.kind,session:t.session};
  let data;
  if(t.kind==='stems'){
+  if(!Array.isArray(t.stems))throw new Error('No se puede exportar: no se encontraron las cuatro pistas.');
   const stems=t.stems.map((x,i)=>x&&sb(i)?{name:x.name||'',type:x.type||'',size:sb(i).byteLength,audio:b64(sb(i))}:null);
   if(stems.length!==CH.length||stems.some(x=>!x))throw new Error('No se puede exportar: faltan stems. Se necesitan Voz, Batería, Bajo y Resto.');
   data=Object.assign(base,{v:2,size:stems.reduce((n,x)=>n+x.size,0),stems});
- }else data=Object.assign(base,{v:1,type:t.type||'',size:t.size||0,audio:t.bytes?b64(t.bytes):au&&au.bytes?b64(au.bytes):null});
- const fname=t.name.replace(/\\.[^.]+$/,'').replace(/[^\\p{L}\\p{N} _-]/gu,'').trim()||'sesion';
+ }else{
+  const audio=t.bytes||au&&au.bytes||null;
+  if(t.kind!=='demo'&&!audio)throw new Error('No se puede exportar: no se encontró el audio guardado de este tema.');
+  data=Object.assign(base,{v:1,type:t.type||'',size:audio?audio.byteLength:0,audio:audio?b64(audio):null});
+ }
+ const fname=String(t.name||'sesion').replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'sesion';
  const file=new File([JSON.stringify(data)],fname+'.i3dnut',{type:'application/json'});
  try{
   if(navigator.canShare&&navigator.canShare({files:[file]})){
