@@ -10,6 +10,7 @@ export function createWorkerRequestHandler(deps: WorkerHandlerDependencies) {
     if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
     if (req.headers.has("origin")) return json(403, { error: "browser_origin_not_allowed" });
     if (!deps.isTrustedService()) return json(403, { error: "service_role_required" });
+    if (deps.getEnv("SALA_WORKER_DISPATCH_ENABLED") !== "true") return json(423, { error: "worker_dispatch_disabled" });
     if (deps.getEnv("SALA_LALAL_LIVE_ENABLED") !== "true") return json(423, { error: "live_provider_disabled" });
     if (!deps.getEnv("LALAL_AI_LICENSE_KEY")) return json(503, { error: "provider_key_missing" });
     let body: Record<string, unknown>;
