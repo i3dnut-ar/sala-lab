@@ -60,6 +60,28 @@ jobs:
           await rootPage.locator('#proClose').click();
           if (await rootPage.locator('#proSheet').isVisible()) throw new Error('El panel Banda PRO no se cierra');
           console.log('PASS Panel Banda PRO cierra correctamente');
+          // Simulación responsive de la barra superior en anchos móviles y tablet.
+          await rootPage.evaluate(() => document.querySelector('#btnStudioList').classList.remove('hidden'));
+          for (const width of [320, 360, 375, 390, 430, 768, 1024]) {
+            await rootPage.setViewportSize({ width, height: 844 });
+            const metrics = await rootPage.evaluate(() => {
+              const bar = document.querySelector('.topbar');
+              const studio = document.querySelector('#btnStudioList');
+              const rect = studio.getBoundingClientRect();
+              return {
+                barWidth: bar.clientWidth,
+                barScrollWidth: bar.scrollWidth,
+                studioWidth: rect.width,
+                studioRight: rect.right,
+                studioVisible: rect.width > 0 && rect.right <= window.innerWidth
+              };
+            });
+            const ok = metrics.barScrollWidth <= metrics.barWidth + 1 && metrics.studioVisible &&
+              (width <= 430 ? metrics.studioWidth <= 75 : metrics.studioWidth <= 112);
+            console.log((ok ? 'PASS ' : 'FAIL ') + 'Barra responsive ' + width + 'px — Studio ' +
+              metrics.studioWidth.toFixed(1) + 'px; barra ' + metrics.barScrollWidth + '/' + metrics.barWidth);
+            if (!ok) throw new Error('Desborde o ancho excesivo de Studio en viewport ' + width + 'px: ' + JSON.stringify(metrics));
+          }
           await rootPage.close();
 
           const errors = [];
