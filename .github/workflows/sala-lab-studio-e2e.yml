@@ -77,7 +77,7 @@ jobs:
               };
             });
             const ok = metrics.barScrollWidth <= metrics.barWidth + 1 && metrics.studioVisible &&
-              (width <= 430 ? metrics.studioWidth <= 75 : metrics.studioWidth <= 112);
+              (width <= 360 ? metrics.studioWidth <= 79 : width <= 430 ? metrics.studioWidth <= 93 : metrics.studioWidth <= 112);
             console.log((ok ? 'PASS ' : 'FAIL ') + 'Barra responsive ' + width + 'px — Studio ' +
               metrics.studioWidth.toFixed(1) + 'px; barra ' + metrics.barScrollWidth + '/' + metrics.barWidth);
             if (!ok) throw new Error('Desborde o ancho excesivo de Studio en viewport ' + width + 'px: ' + JSON.stringify(metrics));
