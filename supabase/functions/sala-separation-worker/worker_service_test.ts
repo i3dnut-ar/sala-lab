@@ -147,6 +147,7 @@ Deno.test("durable recovery full HTTP cycle runs only against fake provider", as
 
   const worker = createWorkerRequestHandler({
     getEnv: name => ({
+      SALA_WORKER_DISPATCH_ENABLED: "true",
       SALA_LALAL_LIVE_ENABLED: "true",
       LALAL_AI_LICENSE_KEY: "test-only-not-a-provider-key",
     })[name],
