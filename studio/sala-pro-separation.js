@@ -128,7 +128,8 @@ async function recoverExistingWork(auth) {
     const response = await postFunction("sala-separation", {
       action: "recover",
       device_id: auth.deviceId,
-      device_token: auth.deviceToken
+      device_token: auth.deviceToken,
+      pro_code: auth.proCode
     });
     if (state.auth !== auth || state.recoveryRun !== recoveryRun) return;
     const items = Array.isArray(response.items) ? response.items : [];
