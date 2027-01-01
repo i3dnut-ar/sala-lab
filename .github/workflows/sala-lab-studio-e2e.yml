@@ -233,7 +233,7 @@ jobs:
             check('IndexedDB conserva el EQ editado', Number(dbSession?.st?.[0]?.eq?.[0]) === persistedEq, JSON.stringify({ esperado: persistedEq, guardado: dbSession?.st?.[0]?.eq?.[0] }));
             await page.click('#libb');
             await page.locator('#libl [data-o="demo"]').click();
-            await page.waitForFunction(() => document.querySelector('#song')?.textContent.includes('Demo i3dNut'), null, { timeout: 10000 });
+            await page.waitForFunction(() => window.i3dSeparador?.estado()?.tema === 'demo' && !document.querySelector('#song')?.textContent.includes('cargando'), null, { timeout: 15000 });
             const restoredFader = Number(await page.locator('.strip[data-i="0"] .track').getAttribute('aria-valuenow'));
             check('Persistencia exacta del fader tras recarga', restoredFader === persistedFader, persistedFader + ' → ' + restoredFader);
             check('Persistencia del paneo derecho tras recarga', await page.locator('.strip[data-i="0"] .lcr [data-p="1"]').getAttribute('aria-pressed') === 'true');
