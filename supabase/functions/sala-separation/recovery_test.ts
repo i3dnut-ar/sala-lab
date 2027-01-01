@@ -72,3 +72,25 @@ Deno.test("conserva un job coincidente aunque el tema no lleve marca Studio", as
   assert(items.length === 1 && items[0].jobs[0].id === job.id,
     "legacy jobs must remain available for status/results recovery");
 });
+
+import { canRebindRecoveryCredential } from "./recovery_auth.ts";
+
+Deno.test("permite renovar la credencial del dispositivo ya vinculado a un código PRO activo", () => {
+  assert(canRebindRecoveryCredential({
+    activo: true, vencimiento: "2027-01-08", dispositivos: ["cel-12345678901234567890"],
+  }, "cel-12345678901234567890", new Date("2027-01-01T12:00:00.000Z")),
+    "registered device should be allowed to refresh its credential");
+});
+
+Deno.test("rechaza renovar credencial para un dispositivo que no figura en el código PRO", () => {
+  assert(!canRebindRecoveryCredential({
+    activo: true, vencimiento: "2027-01-08", dispositivos: ["cel-aaaaaaaaaaaaaaaaaaaa"],
+  }, "cel-bbbbbbbbbbbbbbbbbbbb", new Date("2027-01-01T12:00:00.000Z")),
+    "unlisted device must not be rebound");
+});
+
+Deno.test("rechaza códigos PRO inactivos o vencidos", () => {
+  const device = "cel-12345678901234567890";
+  assert(!canRebindRecoveryCredential({ activo: false, vencimiento: "2027-01-08", dispositivos: [device] }, device, new Date("2027-01-01T12:00:00.000Z")), "inactive code must be rejected");
+  assert(!canRebindRecoveryCredential({ activo: true, vencimiento: "2026-12-31", dispositivos: [device] }, device, new Date("2027-01-01T12:00:00.000Z")), "expired code must be rejected");
+});
