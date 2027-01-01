@@ -181,7 +181,7 @@ async function startSeparation() {
   const mime = contentType(file, ext);
   const duration = await readDuration(file);
   if (duration > MAX_DURATION_SECONDS + 3) throw new Error("La canción supera el máximo actual de 9 minutos.");
-  const essayId = randomEssayId();
+  const ensayoId = randomEssayId();
   const path = essayId + "/001-" + safeSlug(file.name.replace(/\.[^.]+$/, "")) + "." + ext;
   const seconds = Math.max(1, Math.round(duration));
   const topic = {
