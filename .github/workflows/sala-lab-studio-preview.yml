@@ -39,11 +39,11 @@ jobs:
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Preparar sitio LAB sin panel administrativo ni documentación interna
+      - name: Preparar sitio LAB con lista permitida de archivos
         run: |
-          mkdir -p _site
+          mkdir -p _site/studio
           cp index.html config.js logo-sala.png manifest.webmanifest sw.js privacidad.html icon-192.png icon-512.png apple-touch-icon.png _site/
-          cp -R studio _site/studio
+          cp studio/index.html studio/logo.jpg studio/sala-pro-separation.js _site/studio/
           printf '%s\\n' 'User-agent: *' 'Disallow: /' > _site/robots.txt
 
       - name: Subir artefacto de Pages
@@ -54,3 +54,31 @@ jobs:
       - name: Publicar preview LAB
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verificar publicación HTTP y archivos públicos
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          node <<'NODE'
+          const base = process.env.PAGES_URL;
+          if (!base) throw new Error('GitHub Pages no devolvió page_url');
+          const checks = [
+            ['', 200, /i3dNut/i],
+            ['?studio=1', 200, /studio=.?1|openSalaStudio/i],
+            ['studio/', 200, /i3dNut SALA PRO STUDIO/i],
+            ['studio/sala-pro-separation.js', 200, /sala-storage|sala-separation/i],
+            ['studio/logo.jpg', 200, null],
+          ];
+          for (const [path, status, pattern] of checks) {
+            const response = await fetch(new URL(path, base), { redirect: 'follow' });
+            const body = path.endsWith('.jpg') ? '' : await response.text();
+            if (response.status !== status) throw new Error(path + ': HTTP ' + response.status);
+            if (pattern && !pattern.test(body)) throw new Error(path + ': contenido inesperado');
+            console.log('OK', path || '/', response.status);
+          }
+          for (const path of ['studio/README.md', 'studio/tests.mjs', 'studio/PRUEBA_tema_10s_estereo.wav']) {
+            const response = await fetch(new URL(path, base), { redirect: 'follow' });
+            if (response.status !== 404) throw new Error(path + ': debería estar excluido (HTTP ' + response.status + ')');
+            console.log('OK excluido', path, response.status);
+          }
+          NODE
