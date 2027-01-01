@@ -83,6 +83,10 @@ jobs:
               await page.locator('#tv [data-t="' + ch + '"]').click();
               check('Tocá vos ' + ch, await page.locator('#tv [data-t="' + ch + '"]').getAttribute('aria-pressed') === 'true');
             }
+            // Las memorias pertenecen a una sesión activa; abrir la demo antes de guardarlas.
+            await page.click('#libb');
+            await page.locator('#libl [data-o="demo"]').click();
+            await page.waitForFunction(() => document.querySelector('#song')?.textContent.includes('Demo i3dNut'), null, { timeout: 10000 });
             for (const mem of ['A','B','C','D']) {
               const memory = page.locator('#mem [data-m="' + mem + '"]');
               await memory.click();
