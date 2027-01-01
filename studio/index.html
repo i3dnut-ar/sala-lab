@@ -1076,17 +1076,29 @@ const codeOf=t=>'I3D1:'+b64(new TextEncoder().encode(JSON.stringify({name:t.name
 const codeParse=c=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(unb64(c))));
 async function shareTema(t){
  if(CUR&&CUR.id===t.id){scheduleSave();await flushSave();t=CUR}
- /* v2.2: el audio ya no queda en memoria después de abrir: se lee de la base solo para armar el archivo */
+ /* Leer los bytes persistidos para incluir el audio real en el paquete exportado. */
  const au=hasBytes(t)||t.kind==='demo'?null:await dbAudio(t.id);
  const sb=i=>t.stems[i]&&t.stems[i].bytes||(au&&au.stems?au.stems[i]:null);
  const base={app:'i3dNut Separador',name:t.name,kind:t.kind,session:t.session};
- const data=t.kind==='stems'
-  ?Object.assign(base,{v:2,size:t.size||0,stems:t.stems.map((x,i)=>x&&sb(i)?{name:x.name||'',type:x.type||'',size:sb(i).byteLength,audio:b64(sb(i))}:null)})
-  :Object.assign(base,{v:1,type:t.type||'',size:t.size||0,audio:t.bytes?b64(t.bytes):au&&au.bytes?b64(au.bytes):null});
- const fname=t.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'sesion';
+ let data;
+ if(t.kind==='stems'){
+  const stems=t.stems.map((x,i)=>x&&sb(i)?{name:x.name||'',type:x.type||'',size:sb(i).byteLength,audio:b64(sb(i))}:null);
+  if(stems.length!==CH.length||stems.some(x=>!x))throw new Error('No se puede exportar: faltan stems. Se necesitan Voz, Batería, Bajo y Resto.');
+  data=Object.assign(base,{v:2,size:stems.reduce((n,x)=>n+x.size,0),stems});
+ }else data=Object.assign(base,{v:1,type:t.type||'',size:t.size||0,audio:t.bytes?b64(t.bytes):au&&au.bytes?b64(au.bytes):null});
+ const fname=t.name.replace(/\\.[^.]+$/,'').replace(/[^\\p{L}\\p{N} _-]/gu,'').trim()||'sesion';
  const file=new File([JSON.stringify(data)],fname+'.i3dnut',{type:'application/json'});
- try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Sesión i3dNut: '+t.name});toast('Sesión compartida');return}}catch(err){if(err&&err.name==='AbortError')return}
- $('shc').value=codeOf(t);$('shp').hidden=false;$('codep').hidden=true;
+ try{
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:'Sesión i3dNut: '+t.name});
+   toast('Archivo .i3dnut listo para guardar o compartir');return;
+  }
+ }catch(err){if(err&&err.name==='AbortError')return}
+ /* Fallback: descarga el paquete completo; nunca sustituir los audios por un código incompleto. */
+ const url=URL.createObjectURL(file),a=document.createElement('a');
+ a.href=url;a.download=file.name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ toast('Descarga de '+file.name+' iniciada');
 }
 $('shcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('shc').value);toast('Código copiado')}catch(_){$('shc').select();toast('Seleccioná y copiá el código')}});
 /* Importar (v2): valida todo antes de abrir; si algo falla no se guarda nada y el tema abierto queda igual */
