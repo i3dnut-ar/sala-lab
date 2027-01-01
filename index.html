@@ -2692,6 +2692,8 @@ const Plan = {
   }
 };
 
+let Pago = null;
+
 /** Pinta la interfaz según el plan */
 function applyPlanUI() {
   const pro = Plan.isPro();
@@ -2714,7 +2716,7 @@ function openPro(reason) {
     `<br><span class="meta">${Plan.pro.admin ? '🛠 Código de administrador · celulares ilimitados' : Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>
 `;
   $('#btnAdmin').classList.toggle('hidden', !(pro && Plan.pro.admin));
-  Pago.renderPend();
+  if (Pago) Pago.renderPend();
   if (LAB_MODE) { $('#proBuy').classList.add('hidden'); $('#btnAdmin').classList.add('hidden'); }
   $('#proBuy').classList.toggle('hidden', pro || LAB_MODE);
   $('#proPrice').classList.toggle('hidden', !VENTAS.precio);
@@ -2774,7 +2776,7 @@ $('#studioSheet').addEventListener('click', e => { if (e.target.id === 'studioSh
    2. Mercado Pago avisa a Supabase cuando el pago se aprueba → se crea el código.
    3. La app consulta su intento y se activa sola. Sin WhatsApp, sin códigos a mano.
    ===================================================================== */
-const Pago = {
+Pago = {
   timer: null,
   fnUrl() { return `${Cloud.url}/functions/v1/mp-webhook`; },
   get pend() { try { return JSON.parse(localStorage.getItem('i3dnut-pago') || 'null'); } catch (e) { return null; } },
