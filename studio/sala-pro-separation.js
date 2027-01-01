@@ -126,7 +126,7 @@ async function recoverExistingWork() {
       device_token: state.auth.deviceToken
     });
     const items = Array.isArray(response.items) ? response.items : [];
-    const item = items.find(entry => Array.isArray(entry.jobs) && entry.jobs.length) || items[0];
+    const item = items[0]; // La consulta devuelve primero el ensayo PRO más reciente.
     if (!item?.ensayo?.id) {
       status("Banda PRO validada. No hay audios anteriores para recuperar; elegí una canción para comenzar.");
       return;
