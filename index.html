@@ -841,7 +841,11 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
     border-radius: 10px; font-size: .82rem; gap: 3px;
   }
   .top-actions .pro-btn { font-size: .78rem; }
-  .top-actions .studio-top-btn { min-width: 78px; height: 40px; padding: 0 7px; font-size: .78rem; }
+  .top-actions .studio-top-btn {
+    width: clamp(64px, 17vw, 74px); min-width: 0; height: 40px;
+    padding: 0 5px; font-size: clamp(.68rem, 2.5vw, .74rem);
+    gap: 2px; justify-content: center;
+  }
 }
 .studio-top-btn.is-verifying { opacity: 1; cursor: progress; }
 .studio-top-btn.is-verifying::after {
