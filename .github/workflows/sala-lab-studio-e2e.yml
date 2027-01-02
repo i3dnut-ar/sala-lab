@@ -125,8 +125,7 @@ jobs:
             await page.locator('#imp').setInputFiles(demoPath);
             await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Sesión importada'), null, { timeout: 10000 });
             check('Importar archivo .i3dnut exportado', (await page.locator('#toast').innerText()).includes('Sesión importada'));
-            await page.click('#libx');
-            check('Cerrar Mis temas', await page.locator('#lib').isHidden());
+            check('Importar cierra Mis temas automáticamente', await page.locator('#lib').isHidden());
 
             await page.click('#setb');
             check('Panel Skin/VU abre', await page.locator('#setp').isVisible());
