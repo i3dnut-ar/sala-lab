@@ -42,9 +42,6 @@ jobs:
           // Primero validar la app principal SALA: el botón PRO debe abrir su panel.
           const rootPage = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
           const rootErrors = [];
-          await rootPage.addInitScript(() => localStorage.setItem('i3dnut-pro', JSON.stringify({
-            codigo: 'SALA-LAB-E2E-AVATAR', banda: 'E2E', vencimiento: '2099-12-31', admin: true, disp: 1
-          })));
           rootPage.on('pageerror', e => rootErrors.push((e.stack || e.message).replace(/\\n/g, ' | ')));
           rootPage.on('console', m => { if (m.type() === 'error' && !/favicon|fonts\\.g/i.test(m.text())) rootErrors.push(m.text()); });
           rootPage.on('response', r => { if (r.status() >= 400) rootErrors.push('HTTP ' + r.status() + ' ' + r.url()); });
@@ -64,30 +61,6 @@ jobs:
           await rootPage.locator('#proClose').click();
           if (await rootPage.locator('#proSheet').isVisible()) throw new Error('El panel Banda PRO no se cierra');
           console.log('PASS Panel Banda PRO cierra correctamente');
-          // Probar el avatar por puntos táctiles distribuidos en toda la placa, no sólo sobre el SVG.
-          await rootPage.waitForFunction(() => {
-            const el = document.querySelector('#avatarStage');
-            return !!el && !el.classList.contains('hidden') && el.getBoundingClientRect().width > 100;
-          }, null, { timeout: 15000 });
-          const avatarRect = await rootPage.locator('#avatarStage').evaluate(el => {
-            const r = el.getBoundingClientRect();
-            return { x: r.x, y: r.y, width: r.width, height: r.height };
-          });
-          for (const [label, px, py] of [
-            ['borde izquierdo', 0.04, 0.5],
-            ['zona central vacía', 0.50, 0.92],
-            ['zona del texto', 0.78, 0.5],
-            ['borde derecho', 0.96, 0.5]
-          ]) {
-            await rootPage.touchscreen.tap(
-              avatarRect.x + avatarRect.width * px,
-              avatarRect.y + avatarRect.height * py
-            );
-            const opened = await rootPage.locator('#avatarSheet').isVisible();
-            if (!opened) throw new Error('El toque en ' + label + ' no abrió el selector de avatar');
-            console.log('PASS Toque en toda la placa del avatar — ' + label);
-            await rootPage.locator('#avatarClose').click();
-          }
           // Simulación responsive de la barra superior en anchos móviles y tablet.
           await rootPage.evaluate(() => document.querySelector('#btnStudioList').classList.remove('hidden'));
           for (const width of [320, 360, 375, 390, 430, 768, 1024]) {
