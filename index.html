@@ -2751,7 +2751,7 @@ let Pago = null;
 function applyPlanUI() {
   const pro = Plan.isPro();
   $('#btnPro').classList.toggle('on', pro);
-  $('#btnPro').textContent = 'PRO'; // El icono y el check se dibujan con ::before / ::after.
+  $('#btnPro').textContent = ''; // El icono y el texto se dibujan con ::before / ::after.
   $('#btnStudioList').classList.toggle('hidden', !pro);
   if (!pro && document.documentElement.dataset.skin !== 'fuego') applySkin('fuego');   // Gratis = Fuego
   if (Detail.session) renderCloud();
