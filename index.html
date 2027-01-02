@@ -1022,8 +1022,8 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 </div>
 
 <!-- 🕺 Avatar animado (Banda PRO) y vista previa con candado (Gratis) -->
-<div id="avatarStage" class="av-stage hidden">
-  <button id="avatarPick" class="av-btn" type="button" aria-label="Cambiar avatar"><div id="avatarSvg" class="av-svg"></div></button>
+<div id="avatarStage" class="av-stage hidden" role="button" tabindex="0" aria-label="Cambiar avatar" style="cursor:pointer">
+  <div class="av-btn" aria-hidden="true"><div id="avatarSvg" class="av-svg"></div></div>
   <div class="av-meta"><b id="avatarName"></b><span>Tocá para cambiar de estilo</span></div>
 </div>
 <div id="avatarLocked" class="av-locked hidden" role="button" tabindex="0"></div>
@@ -3253,7 +3253,11 @@ function openAvatarSheet() {
     `<button type="button" class="av-opt${id === Avatar.id ? ' on' : ''}" data-id="${id}">${avatarSVG(id)}<span>${a.emoji} ${a.nombre}</span></button>`).join('');
   $('#avatarSheet').classList.remove('hidden');
 }
-$('#avatarPick').addEventListener('click', () => { if (Plan.isPro()) openAvatarSheet(); });
+const openAvatarFromStage = () => { if (Plan.isPro()) openAvatarSheet(); };
+$('#avatarStage').addEventListener('click', openAvatarFromStage);
+$('#avatarStage').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAvatarFromStage(); }
+});
 $('#avatarGrid').addEventListener('click', (e) => {
   const b = e.target.closest('.av-opt'); if (!b) return;
   Avatar.setId(b.dataset.id); $('#avatarSheet').classList.add('hidden');
