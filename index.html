@@ -833,46 +833,47 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
   background: linear-gradient(135deg,#d9b85c,#8d6420); color: #17120a;
   font-size: .88rem; font-weight: 900;
 }
-/* Ajuste compacto de la barra superior en teléfonos: evita recortes horizontales. */
-/* Barra superior responsive: cuatro controles proporcionados sin desbordar el logo. */
+/* Barra superior móvil: distribución calculada para que logo y cuatro controles
+   entren en el ancho útil de iPhone sin superposición ni texto duplicado. */
 @media (max-width: 430px) {
-  .topbar { padding: 8px 10px; gap: 6px; justify-content: space-between; }
-  .brand { flex: 0 1 auto; min-width: 0; }
-  .brand img { height: 25px; width: auto; max-width: 88px; object-fit: contain; }
-  .top-actions { flex: 0 0 auto; min-width: 0; gap: 4px; }
+  .topbar { padding: 7px 8px; gap: 6px; justify-content: space-between; }
+  .brand { flex: 0 1 68px; min-width: 0; }
+  .brand img { display: block; height: 23px; width: 100%; max-width: 68px; object-fit: contain; }
+  .top-actions { flex: 0 0 auto; min-width: 0; gap: 3px; }
   .top-actions .icon-btn {
-    box-sizing: border-box; flex: 0 0 auto; min-width: 36px;
-    height: 40px; padding: 0 5px; border-radius: 10px;
-    font-size: .76rem; gap: 3px; justify-content: center;
+    box-sizing: border-box; flex: 0 0 auto; min-width: 32px;
+    height: 40px; padding: 0 3px; border-radius: 9px;
+    font-size: .68rem; gap: 2px; justify-content: center;
   }
   .top-actions #btnPro {
-    width: 88px; min-width: 88px; max-width: 88px;
-    padding: 0 4px; font-size: .76rem;
+    width: 68px; min-width: 68px; max-width: 68px;
+    padding: 0 3px; gap: 4px;
   }
+  .top-actions #btnPro::before { width: 14px; height: 14px; }
+  .top-actions #btnPro::after { font-size: .78rem; }
   .top-actions #btnStudioList {
-    width: 82px !important; min-width: 82px !important;
-    max-width: 82px !important; flex: 0 0 82px !important;
-    height: 40px; padding: 0 4px; font-size: .72rem;
+    width: 70px !important; min-width: 70px !important;
+    max-width: 70px !important; flex: 0 0 70px !important;
+    height: 40px; padding: 0 3px; font-size: .68rem;
     gap: 2px; justify-content: center; overflow: hidden;
   }
   .top-actions #btnList,
-  .top-actions #btnSkin { width: 38px; min-width: 38px; max-width: 38px; padding: 0; }
+  .top-actions #btnSkin { width: 32px; min-width: 32px; max-width: 32px; padding: 0; }
 }
 @media (max-width: 360px) {
-  .topbar { padding-inline: 7px; gap: 4px; }
-  .brand img { height: 21px; max-width: 70px; }
-  .top-actions { gap: 3px; }
-  .top-actions #btnPro {
-    width: 76px; min-width: 76px; max-width: 76px;
-    font-size: .68rem; padding-inline: 3px;
-  }
+  .topbar { padding-inline: 6px; gap: 4px; }
+  .brand { flex-basis: 58px; }
+  .brand img { height: 21px; max-width: 58px; }
+  .top-actions { gap: 2px; }
+  .top-actions #btnPro { width: 60px; min-width: 60px; max-width: 60px; }
+  .top-actions #btnPro::after { font-size: .7rem; }
   .top-actions #btnStudioList {
-    width: 70px !important; min-width: 70px !important;
-    max-width: 70px !important; flex-basis: 70px !important;
-    padding-inline: 2px; font-size: .64rem;
+    width: 62px !important; min-width: 62px !important;
+    max-width: 62px !important; flex-basis: 62px !important;
+    font-size: .62rem;
   }
   .top-actions #btnList,
-  .top-actions #btnSkin { width: 34px; min-width: 34px; max-width: 34px; }
+  .top-actions #btnSkin { width: 30px; min-width: 30px; max-width: 30px; }
 }
 .studio-top-btn.is-verifying { opacity: 1; cursor: progress; }
 .studio-top-btn.is-verifying::after {
@@ -2749,7 +2750,7 @@ let Pago = null;
 function applyPlanUI() {
   const pro = Plan.isPro();
   $('#btnPro').classList.toggle('on', pro);
-  $('#btnPro').textContent = pro ? '⭐ PRO ✓' : '⭐ PRO';
+  $('#btnPro').textContent = 'PRO'; // El icono y el check se dibujan con ::before / ::after.
   $('#btnStudioList').classList.toggle('hidden', !pro);
   if (!pro && document.documentElement.dataset.skin !== 'fuego') applySkin('fuego');   // Gratis = Fuego
   if (Detail.session) renderCloud();
