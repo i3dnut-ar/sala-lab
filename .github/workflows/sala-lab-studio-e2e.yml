@@ -35,6 +35,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
+          import { readFile } from 'node:fs/promises';
           const url = process.env.STUDIO_URL;
           const browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
           const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -279,6 +280,26 @@ jobs:
             check('Los cuatro stems se recuperan al reabrir', await page.evaluate(() => window.i3dSeparador.tracks().every(track => track.estado === 'ok')));
             // Abrir un tema cierra automáticamente el panel Mis temas; validar la persistencia sin cerrar un panel inexistente.
 
+            // Exportación integral: el paquete debe contener los cuatro audios, no solo la mezcla.
+            await page.click('#libb');
+            await page.waitForFunction((id) => !!document.querySelector('#libl [data-o="' + id + '"]'), persistedId, { timeout: 10000 });
+            const stemsDownloadPromise = page.waitForEvent('download', { timeout: 10000 });
+            await page.locator('#libl [data-s="' + persistedId + '"]').click();
+            const stemsDownload = await stemsDownloadPromise;
+            check('Exportación de cuatro stems genera .i3dnut', stemsDownload.suggestedFilename().endsWith('.i3dnut'), stemsDownload.suggestedFilename());
+            const stemsPath = await stemsDownload.path();
+            const packageData = JSON.parse(await readFile(stemsPath, 'utf8'));
+            const audioValid = Array.isArray(packageData.stems) && packageData.stems.length === 4 && packageData.stems.every(stem =>
+              stem && typeof stem.audio === 'string' && stem.audio.length > 0 && Buffer.from(stem.audio, 'base64').length > 44);
+            check('Paquete .i3dnut contiene cuatro audios base64 válidos', packageData.app === 'i3dNut Separador' && packageData.v === 2 && packageData.kind === 'stems' && audioValid,
+              JSON.stringify({ app: packageData.app, version: packageData.v, kind: packageData.kind, stems: packageData.stems?.length, sizes: packageData.stems?.map(stem => stem?.size) }));
+            await page.locator('#imp').setInputFiles(stemsPath);
+            await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Sesión importada'), null, { timeout: 10000 });
+            await page.waitForFunction(() => {
+              const tracks = window.i3dSeparador?.tracks?.() || [];
+              return tracks.length === 4 && tracks.every(track => track.estado === 'ok');
+            }, null, { timeout: 15000 });
+            check('Importación recupera los cuatro stems exportados', await page.evaluate(() => window.i3dSeparador.tracks().length === 4 && window.i3dSeparador.tracks().every(track => track.estado === 'ok')));
             check('No hay llamada automática al proveedor', errors.every(x => !/lalal/i.test(x)));
 
             // Volver a abrir la demo antes de validar sus controles de transporte.
