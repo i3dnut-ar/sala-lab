@@ -117,13 +117,14 @@ jobs:
             check('Mis temas abre', await page.locator('#lib').isVisible());
             await page.waitForFunction(() => !!document.querySelector('#libl [data-o="demo"]'), null, { timeout: 15000 });
             check('Demo disponible en Mis temas', await page.locator('#libl [data-o="demo"]').count() === 1);
+            const demoDownloadPromise = page.waitForEvent('download', { timeout: 10000 });
             await page.locator('#libl [data-s="demo"]').click();
-            await page.waitForFunction(() => {
-              const panel = document.querySelector('#shp');
-              const code = document.querySelector('#shc');
-              return !!(panel && !panel.hidden) || !!(code && code.value);
-            }, null, { timeout: 10000 });
-            check('Compartir demo abre alternativa de código', await page.locator('#shp').isVisible() || await page.locator('#shc').inputValue().then(v => !!v));
+            const demoDownload = await demoDownloadPromise;
+            check('Exportar demo genera archivo .i3dnut', demoDownload.suggestedFilename().endsWith('.i3dnut'), demoDownload.suggestedFilename());
+            const demoPath = await demoDownload.path();
+            await page.locator('#imp').setInputFiles(demoPath);
+            await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Sesión importada'), null, { timeout: 10000 });
+            check('Importar archivo .i3dnut exportado', (await page.locator('#toast').innerText()).includes('Sesión importada'));
             await page.click('#libx');
             check('Cerrar Mis temas', await page.locator('#lib').isHidden());
 
