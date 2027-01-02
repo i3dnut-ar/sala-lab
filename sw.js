@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-lab-v5';
+const CACHE = 'i3dnut-sala-lab-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -37,7 +37,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activación: borra las cachés v1–v5 y toma el control de inmediato
+// Activación: borra las cachés anteriores y toma el control de inmediato
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
