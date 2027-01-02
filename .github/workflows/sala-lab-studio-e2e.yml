@@ -1,0 +1,324 @@
+name: SALA PRO STUDIO — pruebas E2E LAB
+
+on:
+  push:
+    branches:
+      - feature/lab-studio-lalal-user-flow
+    paths:
+      - ".github/workflows/sala-lab-studio-e2e.yml"
+      - "index.html"
+      - "config.js"
+      - "ventas.js"
+      - "studio/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sala-lab-studio-e2e
+  cancel-in-progress: true
+
+jobs:
+  studio-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Instalar Chromium y Playwright
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Probar Studio publicado en LAB
+        env:
+          STUDIO_URL: https://i3dnut-ar.github.io/sala-lab/studio/?e2e=${{ github.run_id }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium } from 'playwright';
+          import { readFile } from 'node:fs/promises';
+          const url = process.env.STUDIO_URL;
+          const browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
+          const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+          // Primero validar la app principal SALA: el botón PRO debe abrir su panel.
+          const rootPage = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+          const rootErrors = [];
+          rootPage.on('pageerror', e => rootErrors.push((e.stack || e.message).replace(/\\n/g, ' | ')));
+          rootPage.on('console', m => { if (m.type() === 'error' && !/favicon|fonts\\.g/i.test(m.text())) rootErrors.push(m.text()); });
+          rootPage.on('response', r => { if (r.status() >= 400) rootErrors.push('HTTP ' + r.status() + ' ' + r.url()); });
+          rootPage.on('requestfailed', r => rootErrors.push('REQUEST FAILED ' + r.url() + ' — ' + r.failure()?.errorText));
+          const rootResponse = await rootPage.goto('https://i3dnut-ar.github.io/sala-lab/?e2e=${{ github.run_id }}', { waitUntil: 'domcontentloaded', timeout: 60000 });
+          if (rootResponse?.status() !== 200) throw new Error('SALA root HTTP ' + rootResponse?.status());
+          const ventasResponse = await rootPage.request.get('https://i3dnut-ar.github.io/sala-lab/ventas.js?e2e=${{ github.run_id }}');
+          if (ventasResponse.status() !== 200) throw new Error('ventas.js no está publicado: HTTP ' + ventasResponse.status());
+          console.log('PASS ventas.js publicado responde HTTP 200');
+          await rootPage.waitForSelector('#btnPro', { timeout: 20000 });
+          await rootPage.locator('#btnPro').click();
+          await rootPage.waitForTimeout(250);
+          const proVisible = await rootPage.locator('#proSheet').isVisible();
+          console.log((proVisible ? 'PASS ' : 'FAIL ') + 'Botón Banda PRO abre el panel' + (rootErrors.length ? ' — ' + rootErrors.join(' | ') : ''));
+          if (!proVisible) throw new Error('El botón Banda PRO no abrió #proSheet. Errores: ' + (rootErrors.join(' | ') || 'ninguno registrado'));
+          if (rootErrors.length) throw new Error('Errores JavaScript en SALA principal: ' + rootErrors.join(' | '));
+          await rootPage.locator('#proClose').click();
+          if (await rootPage.locator('#proSheet').isVisible()) throw new Error('El panel Banda PRO no se cierra');
+          console.log('PASS Panel Banda PRO cierra correctamente');
+          // Simulación responsive de la barra superior en anchos móviles y tablet.
+          await rootPage.evaluate(() => document.querySelector('#btnStudioList').classList.remove('hidden'));
+          for (const width of [320, 360, 375, 390, 430, 768, 1024]) {
+            await rootPage.setViewportSize({ width, height: 844 });
+            const metrics = await rootPage.evaluate(() => {
+              const bar = document.querySelector('.topbar');
+              const studio = document.querySelector('#btnStudioList');
+              const rect = studio.getBoundingClientRect();
+              return {
+                barWidth: bar.clientWidth,
+                barScrollWidth: bar.scrollWidth,
+                studioWidth: rect.width,
+                studioRight: rect.right,
+                studioVisible: rect.width > 0 && rect.right <= window.innerWidth,
+                buttons: ['btnPro','btnStudioList','btnList','btnSkin'].map(id => {
+                  const r = document.getElementById(id).getBoundingClientRect();
+                  return { id, width: r.width, right: r.right, visible: r.width > 0 && r.right <= window.innerWidth };
+                })
+              };
+            });
+            const limits = width <= 360
+              ? { btnPro: 77, btnStudioList: 71, btnList: 35, btnSkin: 35 }
+              : width <= 430
+                ? { btnPro: 89, btnStudioList: 83, btnList: 39, btnSkin: 39 }
+                : { btnStudioList: 112 };
+            const controlsFit = metrics.buttons.every(b => b.visible && (limits[b.id] === undefined || b.width <= limits[b.id]));
+            const ok = metrics.barScrollWidth <= metrics.barWidth + 1 && metrics.studioVisible && controlsFit;
+            console.log((ok ? 'PASS ' : 'FAIL ') + 'Barra responsive ' + width + 'px — Studio ' +
+              metrics.studioWidth.toFixed(1) + 'px; barra ' + metrics.barScrollWidth + '/' + metrics.barWidth);
+            if (!ok) throw new Error('Desborde o ancho excesivo de Studio en viewport ' + width + 'px: ' + JSON.stringify(metrics));
+          }
+          await rootPage.close();
+
+          const errors = [];
+          const results = [];
+          page.on('pageerror', e => errors.push(e.message));
+          page.on('console', m => { if (m.type() === 'error' && !/favicon|fonts\\.g/i.test(m.text())) errors.push(m.text()); });
+          const check = (name, ok, detail='') => {
+            results.push({ name, ok: !!ok, detail: String(detail) });
+            console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
+            if (!ok) throw new Error(name + ': ' + detail);
+          };
+          try {
+            const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+            check('Studio publicado responde HTTP 200', response?.status() === 200, 'HTTP ' + response?.status());
+            await page.waitForSelector('#play', { timeout: 20000 });
+            check('Interfaz principal visible', await page.title() === 'i3dNut SALA PRO STUDIO', await page.title());
+
+            await page.click('#infob');
+            check('Información abre y cierra', await page.locator('#infop').isVisible());
+            await page.click('#infob');
+            check('Información se cierra', await page.locator('#infop').isHidden());
+
+            await page.click('#libb');
+            check('Mis temas abre', await page.locator('#lib').isVisible());
+            await page.waitForFunction(() => !!document.querySelector('#libl [data-o="demo"]'), null, { timeout: 15000 });
+            check('Demo disponible en Mis temas', await page.locator('#libl [data-o="demo"]').count() === 1);
+            const demoDownloadPromise = page.waitForEvent('download', { timeout: 10000 });
+            await page.locator('#libl [data-s="demo"]').click();
+            const demoDownload = await demoDownloadPromise;
+            check('Exportar demo genera archivo .i3dnut', demoDownload.suggestedFilename().endsWith('.i3dnut'), demoDownload.suggestedFilename());
+            const demoPath = await demoDownload.path();
+            await page.locator('#imp').setInputFiles(demoPath);
+            await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Sesión importada'), null, { timeout: 10000 });
+            check('Importar archivo .i3dnut exportado', (await page.locator('#toast').innerText()).includes('Sesión importada'));
+            check('Importar cierra Mis temas automáticamente', await page.locator('#lib').isHidden());
+
+            await page.click('#setb');
+            check('Panel Skin/VU abre', await page.locator('#setp').isVisible());
+            for (const skin of ['brit','gran','amer','fuego']) {
+              await page.locator('#skins [data-k="' + skin + '"]').click();
+              check('Skin ' + skin, await page.locator('#desk').getAttribute('data-skin') === skin);
+            }
+            for (const ref of ['-18','-14','-10']) {
+              await page.locator('#cal [data-r="' + ref + '"]').click();
+              check('Calibración ' + ref + ' dBFS', await page.locator('#cal [data-r="' + ref + '"]').getAttribute('aria-pressed') === 'true');
+            }
+
+            for (const ch of ['-1','1','2','0','3','-1']) {
+              await page.locator('#tv [data-t="' + ch + '"]').click();
+              check('Tocá vos ' + ch, await page.locator('#tv [data-t="' + ch + '"]').getAttribute('aria-pressed') === 'true');
+            }
+            // Las memorias pertenecen a una sesión activa; abrir la demo antes de guardarlas.
+            await page.click('#libb');
+            await page.locator('#libl [data-o="demo"]').click();
+            await page.waitForFunction(() => document.querySelector('#song')?.textContent.includes('Demo i3dNut'), null, { timeout: 10000 });
+            for (const mem of ['A','B','C','D']) {
+              const memory = page.locator('#mem [data-m="' + mem + '"]');
+              await memory.click();
+              await page.waitForFunction((key) => {
+                const button = document.querySelector('#mem [data-m="' + key + '"]');
+                return !!button && button.getAttribute('aria-label')?.includes('(guardada)');
+              }, mem, { timeout: 5000 });
+              check('Memoria ' + mem + ' guarda estado', await memory.evaluate(e => e.classList.contains('has')));
+            }
+
+            for (const channel of ['0','1','2','3']) {
+              const strip = page.locator('.strip[data-i="' + channel + '"]');
+              await strip.locator('.eqb').click();
+              check('EQ abre canal ' + channel, await page.locator('#eq').isVisible());
+              await page.click('#eqflat');
+              await page.click('#eqx');
+              check('EQ cierra canal ' + channel, await page.locator('#eq').isHidden());
+              await strip.locator('.m').click();
+              check('Mute activa canal ' + channel, await strip.locator('.m').getAttribute('aria-pressed') === 'true');
+              await strip.locator('.m').click();
+              check('Mute desactiva canal ' + channel, await strip.locator('.m').getAttribute('aria-pressed') === 'false');
+              await strip.locator('.s').click();
+              check('Solo activa canal ' + channel, await strip.locator('.s').getAttribute('aria-pressed') === 'true');
+              await strip.locator('.s').click();
+              check('Solo desactiva canal ' + channel, await strip.locator('.s').getAttribute('aria-pressed') === 'false');
+              await strip.locator('.lcr [data-p="-1"]').click();
+              check('Paneo L canal ' + channel, await strip.locator('.lcr [data-p="-1"]').getAttribute('aria-pressed') === 'true');
+              await strip.locator('.lcr [data-p="0"]').click();
+              check('Paneo centro canal ' + channel, await strip.locator('.lcr [data-p="0"]').getAttribute('aria-pressed') === 'true');
+              await strip.locator('.lcr [data-p="1"]').click();
+              check('Paneo R canal ' + channel, await strip.locator('.lcr [data-p="1"]').getAttribute('aria-pressed') === 'true');
+              await strip.locator('.lcr [data-p="0"]').click();
+            }
+
+            const fader = page.locator('.strip[data-i="0"] .track');
+            const before = Number(await fader.getAttribute('aria-valuenow'));
+            await fader.focus(); await page.keyboard.press('ArrowDown');
+            const after = Number(await fader.getAttribute('aria-valuenow'));
+            check('Fader responde al teclado', after < before, before + ' → ' + after);
+            await fader.focus(); await page.keyboard.press('0');
+            check('Fader vuelve a unidad', Number(await fader.getAttribute('aria-valuenow')) === 78);
+
+            await page.click('#libb');
+            await page.click('#codeb');
+            check('Pegar código abre panel', await page.locator('#codep').isVisible());
+            await page.fill('#codet', 'I3D1:eyJzZXNzaW9uIjp7InN0IjpbXX19');
+            await page.click('#codeok');
+            check('Código inválido se rechaza', (await page.locator('#toast').innerText()).includes('Código inválido'));
+            await page.click('#libx');
+
+            const start = page.locator('#salaSeparationStart');
+            check('Separación protegida sin Banda PRO', await start.isDisabled(), 'botón deshabilitado sin autenticación');
+            check('Reintento protegido sin trabajo', await page.locator('#salaSeparationRetry').isHidden());
+
+            // Persistencia E2E: guardar un estado compuesto, recargar y comparar los valores recuperados.
+            const testStrip = page.locator('.strip[data-i="0"]');
+            const testFader = testStrip.locator('.track');
+            await testFader.focus(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+            const persistedFader = Number(await testFader.getAttribute('aria-valuenow'));
+            await testStrip.locator('.lcr [data-p="1"]').click();
+            await testStrip.locator('.m').click();
+            await page.locator('#cal [data-r="-10"]').click();
+            await page.locator('#tv [data-t="0"]').click();
+            const eqKnob = page.locator('#eq .eqc').first().locator('.knob');
+            await testStrip.locator('.eqb').click();
+            await eqKnob.focus(); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp');
+            const persistedEq = Number(await eqKnob.getAttribute('aria-valuenow'));
+            await page.click('#eqx');
+            await page.waitForTimeout(900);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.waitForSelector('#play', { timeout: 15000 });
+            await page.waitForFunction(() => window.i3dSeparador?.estado()?.almacenamiento === 'lista', null, { timeout: 15000 });
+            const dbSession = await page.evaluate(() => new Promise((resolve, reject) => {
+              const req = indexedDB.open('i3d-separador', 2);
+              req.onerror = () => reject(req.error || new Error('No se pudo abrir IndexedDB para diagnóstico'));
+              req.onsuccess = () => {
+                const db = req.result;
+                const tx = db.transaction('temas', 'readonly');
+                const get = tx.objectStore('temas').get('demo');
+                get.onsuccess = () => { resolve(get.result?.session || null); db.close(); };
+                get.onerror = () => { reject(get.error || new Error('No se pudo leer la sesión demo')); db.close(); };
+              };
+            }));
+            check('IndexedDB conserva el fader editado', Number(dbSession?.st?.[0]?.v) === persistedFader / 100, JSON.stringify({ esperado: persistedFader / 100, guardado: dbSession?.st?.[0]?.v }));
+            check('IndexedDB conserva el EQ editado', Number(dbSession?.st?.[0]?.eq?.[0]) === persistedEq, JSON.stringify({ esperado: persistedEq, guardado: dbSession?.st?.[0]?.eq?.[0] }));
+            await page.click('#libb');
+            await page.locator('#libl [data-o="demo"]').click();
+            await page.waitForFunction(() => window.i3dSeparador?.estado()?.tema === 'demo' && !document.querySelector('#song')?.textContent.includes('cargando'), null, { timeout: 15000 });
+            const restoredFader = Number(await page.locator('.strip[data-i="0"] .track').getAttribute('aria-valuenow'));
+            check('Persistencia exacta del fader tras recarga', restoredFader === persistedFader, persistedFader + ' → ' + restoredFader);
+            check('Persistencia del paneo derecho tras recarga', await page.locator('.strip[data-i="0"] .lcr [data-p="1"]').getAttribute('aria-pressed') === 'true');
+            check('Persistencia de Mute tras recarga', await page.locator('.strip[data-i="0"] .m').getAttribute('aria-pressed') === 'true');
+            check('Persistencia de calibración -10 dBFS tras recarga', await page.locator('#cal [data-r="-10"]').getAttribute('aria-pressed') === 'true');
+            check('Persistencia de Tocá vos tras recarga', await page.locator('#tv [data-t="0"]').getAttribute('aria-pressed') === 'true');
+            await page.locator('.strip[data-i="0"] .eqb').click();
+            const restoredEq = Number(await page.locator('#eq .eqc').first().locator('.knob').getAttribute('aria-valuenow'));
+            check('Persistencia exacta de EQ tras recarga', restoredEq === persistedEq, persistedEq + ' → ' + restoredEq);
+            await page.click('#eqx');
+
+            // Simular una separación terminada con cuatro WAV válidos y comprobar persistencia real en IndexedDB.
+            const persistedId = 'e2e-stems-' + '${{ github.run_id }}';
+            const saved = await page.evaluate(async (id) => {
+              const sampleRate = 8000, frames = 2000, bytes = new ArrayBuffer(44 + frames * 2);
+              const view = new DataView(bytes);
+              const write = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+              write(0, 'RIFF'); view.setUint32(4, 36 + frames * 2, true); write(8, 'WAVE');
+              write(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+              view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+              view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true);
+              view.setUint16(34, 16, true); write(36, 'data'); view.setUint32(40, frames * 2, true);
+              for (let i = 0; i < frames; i++) view.setInt16(44 + i * 2, Math.round(Math.sin(i * 2 * Math.PI * 220 / sampleRate) * 5000), true);
+              const blob = new Blob([bytes], { type: 'audio/wav' });
+              return await window.i3dSeparador.loadStems([blob, blob, blob, blob], { id, name: 'Tema persistencia E2E' });
+            }, persistedId);
+            check('loadStems confirma guardado de cuatro stems', !!saved?.ok, saved?.mensaje || 'ok');
+            await page.click('#libb');
+            await page.waitForFunction((id) => !!document.querySelector('#libl [data-o="' + id + '"]'), persistedId, { timeout: 10000 });
+            check('Tema separado aparece en Mis temas', await page.locator('#libl [data-o="' + persistedId + '"]').count() === 1);
+            const closed = await page.evaluate(() => window.i3dSeparador.cerrarTema());
+            check('Cerrar sesión confirma guardado', closed === true);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.waitForSelector('#play', { timeout: 15000 });
+            await page.click('#libb');
+            await page.waitForFunction((id) => !!document.querySelector('#libl [data-o="' + id + '"]'), persistedId, { timeout: 10000 });
+            check('Tema sigue en Mis temas después de recargar', await page.locator('#libl [data-o="' + persistedId + '"]').count() === 1);
+            await page.locator('#libl [data-o="' + persistedId + '"]').click();
+            await page.waitForFunction(() => {
+              const tracks = window.i3dSeparador?.tracks?.() || [];
+              return tracks.length === 4 && tracks.every(track => track.estado === 'ok');
+            }, null, { timeout: 15000 });
+            check('Los cuatro stems se recuperan al reabrir', await page.evaluate(() => window.i3dSeparador.tracks().every(track => track.estado === 'ok')));
+            // Abrir un tema cierra automáticamente el panel Mis temas; validar la persistencia sin cerrar un panel inexistente.
+
+            // Exportación integral: el paquete debe contener los cuatro audios, no solo la mezcla.
+            await page.click('#libb');
+            await page.waitForFunction((id) => !!document.querySelector('#libl [data-o="' + id + '"]'), persistedId, { timeout: 10000 });
+            const stemsDownloadPromise = page.waitForEvent('download', { timeout: 10000 });
+            await page.locator('#libl [data-s="' + persistedId + '"]').click();
+            const stemsDownload = await stemsDownloadPromise;
+            check('Exportación de cuatro stems genera .i3dnut', stemsDownload.suggestedFilename().endsWith('.i3dnut'), stemsDownload.suggestedFilename());
+            const stemsPath = await stemsDownload.path();
+            const packageData = JSON.parse(await readFile(stemsPath, 'utf8'));
+            const audioValid = Array.isArray(packageData.stems) && packageData.stems.length === 4 && packageData.stems.every(stem =>
+              stem && typeof stem.audio === 'string' && stem.audio.length > 0 && Buffer.from(stem.audio, 'base64').length > 44);
+            check('Paquete .i3dnut contiene cuatro audios base64 válidos', packageData.app === 'i3dNut Separador' && packageData.v === 2 && packageData.kind === 'stems' && audioValid,
+              JSON.stringify({ app: packageData.app, version: packageData.v, kind: packageData.kind, stems: packageData.stems?.length, sizes: packageData.stems?.map(stem => stem?.size) }));
+            await page.locator('#imp').setInputFiles(stemsPath);
+            await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Sesión importada'), null, { timeout: 10000 });
+            await page.waitForFunction(() => {
+              const tracks = window.i3dSeparador?.tracks?.() || [];
+              return tracks.length === 4 && tracks.every(track => track.estado === 'ok');
+            }, null, { timeout: 15000 });
+            check('Importación recupera los cuatro stems exportados', await page.evaluate(() => window.i3dSeparador.tracks().length === 4 && window.i3dSeparador.tracks().every(track => track.estado === 'ok')));
+            check('No hay llamada automática al proveedor', errors.every(x => !/lalal/i.test(x)));
+
+            // Volver a abrir la demo antes de validar sus controles de transporte.
+            await page.click('#libb');
+            await page.locator('#libl [data-o="demo"]').click();
+            await page.waitForFunction(() => document.querySelector('#song')?.textContent.includes('Demo i3dNut'), null, { timeout: 10000 });
+            await page.click('#play');
+            await page.waitForTimeout(900);
+            check('Demo inicia reproducción', await page.locator('#play').getAttribute('aria-label') === 'Pausa');
+            await page.click('#play');
+            check('Play pausa', await page.locator('#play').getAttribute('aria-label') === 'Reproducir');
+            await page.click('#play');
+            check('Play reanuda', await page.locator('#play').getAttribute('aria-label') === 'Pausa');
+            await page.click('#stop');
+            check('Stop detiene y vuelve al inicio', await page.locator('#play').getAttribute('aria-label') === 'Reproducir' && (await page.locator('#time').innerText()).startsWith('0:00'));
+
+            check('Sin errores JavaScript', errors.length === 0, errors.join(' | ') || 'ninguno');
+            console.log('RESULTADO ' + results.filter(x => x.ok).length + '/' + results.length + ' pruebas aprobadas');
+          } finally {
+            await browser.close();
+          }
+          NODE

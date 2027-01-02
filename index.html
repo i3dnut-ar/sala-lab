@@ -203,6 +203,8 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 
 /* ---------- Avatares animados (v6) ---------- */
 .av-stage { --lv: 0; --b: 0; --s: 0; --j: 0; display: flex; align-items: center; gap: 14px; background: var(--card); border-radius: var(--radius); padding: 8px 14px 8px 8px; }
+/* Botón nativo: toda la superficie de la placa responde al toque */
+#avatarStage { position: relative; display: flex; width: 100%; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .av-btn { width: 112px; height: 126px; padding: 0; background: none; flex: none; }
 .av-svg, .av-svg svg { width: 100%; height: 100%; display: block; }
 .av-meta { display: flex; flex-direction: column; gap: 4px; }
@@ -824,12 +826,63 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
 
-/* Sala Studio: acceso directo desde la barra superior para cuentas PRO */
+/* Sala Studio: acceso estable desde la barra superior para cuentas PRO */
 .studio-top-btn {
-  min-width: auto; padding: 0 12px; white-space: nowrap;
+  flex: 0 0 auto; min-width: 112px; height: 48px; padding: 0 12px;
+  white-space: nowrap; justify-content: center;
   background: linear-gradient(135deg,#d9b85c,#8d6420); color: #17120a;
   font-size: .88rem; font-weight: 900;
 }
+/* Barra superior móvil: distribución calculada para que logo y cuatro controles
+   entren en el ancho útil de iPhone sin superposición ni texto duplicado. */
+@media (max-width: 430px) {
+  .topbar { padding: 7px 8px; gap: 6px; justify-content: space-between; }
+  .brand { flex: 0 1 68px; min-width: 0; }
+  .brand img { display: block; height: 23px; width: 100%; max-width: 68px; object-fit: contain; }
+  .top-actions { flex: 0 0 auto; min-width: 0; gap: 3px; }
+  .top-actions #btnPro { font-size: 0; }
+  .top-actions .icon-btn {
+    box-sizing: border-box; flex: 0 0 auto; min-width: 32px;
+    height: 40px; padding: 0 3px; border-radius: 9px;
+    font-size: .68rem; gap: 2px; justify-content: center;
+  }
+  .top-actions #btnPro {
+    width: 68px; min-width: 68px; max-width: 68px;
+    padding: 0 3px; gap: 4px;
+  }
+  .top-actions #btnPro::before { width: 14px; height: 14px; }
+  .top-actions #btnPro::after { font-size: .78rem; }
+  .top-actions #btnStudioList {
+    width: 70px !important; min-width: 70px !important;
+    max-width: 70px !important; flex: 0 0 70px !important;
+    height: 40px; padding: 0 3px; font-size: .68rem;
+    gap: 2px; justify-content: center; overflow: hidden;
+  }
+  .top-actions #btnList,
+  .top-actions #btnSkin { width: 32px; min-width: 32px; max-width: 32px; padding: 0; }
+}
+@media (max-width: 360px) {
+  .topbar { padding-inline: 6px; gap: 4px; }
+  .brand { flex-basis: 58px; }
+  .brand img { height: 21px; max-width: 58px; }
+  .top-actions { gap: 2px; }
+  .top-actions #btnPro { width: 60px; min-width: 60px; max-width: 60px; }
+  .top-actions #btnPro::after { font-size: .7rem; }
+  .top-actions #btnStudioList {
+    width: 62px !important; min-width: 62px !important;
+    max-width: 62px !important; flex-basis: 62px !important;
+    font-size: .62rem;
+  }
+  .top-actions #btnList,
+  .top-actions #btnSkin { width: 30px; min-width: 30px; max-width: 30px; }
+}
+.studio-top-btn.is-verifying { opacity: 1; cursor: progress; }
+.studio-top-btn.is-verifying::after {
+  content: ""; width: 11px; height: 11px; margin-left: 3px; flex: none;
+  border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: studio-spin .7s linear infinite;
+}
+@keyframes studio-spin { to { transform: rotate(360deg); } }
 #studioSheet .sheet-card { width:100%; }
 #studioAccess .wide-btn { min-height: 54px; }
 #studioSheet .sheet-card { width:100%; }
@@ -973,10 +1026,10 @@ input[type=range] { height: clamp(36px, 5.2dvh, 44px); }
 </div>
 
 <!-- 🕺 Avatar animado (Banda PRO) y vista previa con candado (Gratis) -->
-<div id="avatarStage" class="av-stage hidden">
-  <button id="avatarPick" class="av-btn" type="button" aria-label="Cambiar avatar"><div id="avatarSvg" class="av-svg"></div></button>
-  <div class="av-meta"><b id="avatarName"></b><span>Tocá para cambiar de estilo</span></div>
-</div>
+<button id="avatarStage" class="av-stage hidden" type="button" aria-label="Cambiar avatar" style="width:100%;text-align:left;color:inherit;font:inherit">
+  <span class="av-btn" aria-hidden="true"><span id="avatarSvg" class="av-svg"></span></span>
+  <span class="av-meta"><b id="avatarName"></b><span>Tocá para cambiar de estilo</span></span>
+</button>
 <div id="avatarLocked" class="av-locked hidden" role="button" tabindex="0"></div>
 <div id="avatarSheet" class="sheet hidden" role="dialog" aria-modal="true">
   <div class="sheet-card">
@@ -2692,11 +2745,13 @@ const Plan = {
   }
 };
 
+let Pago = null;
+
 /** Pinta la interfaz según el plan */
 function applyPlanUI() {
   const pro = Plan.isPro();
   $('#btnPro').classList.toggle('on', pro);
-  $('#btnPro').textContent = pro ? '⭐ PRO ✓' : '⭐ PRO';
+  $('#btnPro').textContent = ''; // Etiqueta única: CSS ::after. Evita duplicación en móvil.
   $('#btnStudioList').classList.toggle('hidden', !pro);
   if (!pro && document.documentElement.dataset.skin !== 'fuego') applySkin('fuego');   // Gratis = Fuego
   if (Detail.session) renderCloud();
@@ -2714,7 +2769,7 @@ function openPro(reason) {
     `<br><span class="meta">${Plan.pro.admin ? '🛠 Código de administrador · celulares ilimitados' : Plan.pro.disp >= 2 ? '📱📱 Ya está en 2 celulares (máximo)' : '📱 Lo podés cargar en 1 celular más'}</span>
 `;
   $('#btnAdmin').classList.toggle('hidden', !(pro && Plan.pro.admin));
-  Pago.renderPend();
+  if (Pago) Pago.renderPend();
   if (LAB_MODE) { $('#proBuy').classList.add('hidden'); $('#btnAdmin').classList.add('hidden'); }
   $('#proBuy').classList.toggle('hidden', pro || LAB_MODE);
   $('#proPrice').classList.toggle('hidden', !VENTAS.precio);
@@ -2736,7 +2791,10 @@ async function openSalaStudio() {
   if (!navigator.onLine || !Cloud.configured() || !Plan.pro || !Plan.pro.codigo) {
     toast('Conectate y validá tu código Banda PRO para abrir Sala Studio.', 4000); return;
   }
-  button.disabled = true; button.textContent = 'Verificando Banda PRO…';
+  button.disabled = true;
+  button.classList.add('is-verifying');
+  button.setAttribute('aria-busy', 'true');
+  button.setAttribute('aria-label', 'Studio: validando acceso PRO');
   try {
     const check = await Cloud.storageAction({ action: 'activate_code', code: Plan.pro.codigo, deviceId: DEVICE_ID });
     if (!check || !check.ok) {
@@ -2745,19 +2803,50 @@ async function openSalaStudio() {
     }
     Plan.pro = { codigo: check.codigo, banda: check.banda, vencimiento: check.vencimiento, disp: check.dispositivos, admin: !!check.admin };
     Plan.save(); applyPlanUI();
-    $('#studioFrame').src = 'studio/index.html';
+    const frame = $('#studioFrame');
+    frame.onload = () => {
+      frame.contentWindow?.postMessage({
+        type: 'I3DNUT_SALA_PRO_AUTH',
+        deviceId: DEVICE_ID,
+        deviceToken: PUSH_DEVICE_TOKEN,
+        proCode: Plan.pro.codigo
+      }, location.origin);
+    };
+    frame.src = 'studio/index.html';
     $('#studioSheet').classList.remove('hidden');
   } catch (error) {
-    toast('No se pudo validar el acceso PRO. Revisá tu conexión e intentá nuevamente.', 4500);
-  } finally { button.disabled = false; button.textContent = 'Abrir Sala Studio'; }
+    const detail = error && typeof error.message === 'string' ? error.message : 'error_de_red';
+    const status = Number(error?.status || 0);
+    console.error('Validación Banda PRO fallida', { status, code: detail });
+    if (status === 403 && /invalido|invalid/i.test(detail)) {
+      // No borrar el estado PRO automáticamente: permitir corregir una credencial
+      // local antigua desde el panel de activación, sin liberar el dispositivo.
+      const cachedCode = String(Plan.pro?.codigo || '');
+      openPro('El código guardado en este teléfono no coincide con el registro activo. Revisalo o volvé a activarlo.');
+      $('#proCode').value = cachedCode;
+      $('#proCode').focus();
+      toast('Revisá el código PRO guardado y tocá “Activar código”.', 5000);
+    } else {
+      const safeDetail = /^[a-z0-9_ -]{1,64}$/i.test(detail) ? detail : 'error_de_red';
+      toast('No se pudo validar Banda PRO (' + safeDetail + '). Revisá tu conexión e intentá nuevamente.', 6000);
+    }
+  } finally {
+    button.disabled = false;
+    button.classList.remove('is-verifying');
+    button.removeAttribute('aria-busy');
+    button.setAttribute('aria-label', 'Abrir Sala Studio');
+  }
 }
 function closeSalaStudio() {
   $('#studioSheet').classList.add('hidden');
   $('#studioFrame').src = 'about:blank';
 }
 $('#btnStudioList').addEventListener('click', openSalaStudio);
-$('#studioClose').addEventListener('click', closeSalaStudio);
-$('#studioSheet').addEventListener('click', e => { if (e.target.id === 'studioSheet') closeSalaStudio(); });
+// El contenedor Studio está al final del documento; enlazar al terminar de parsear el HTML.
+document.addEventListener('DOMContentLoaded', () => {
+  $('#studioClose')?.addEventListener('click', closeSalaStudio);
+  $('#studioSheet')?.addEventListener('click', e => { if (e.target.id === 'studioSheet') closeSalaStudio(); });
+}, { once: true });
 
 /* =====================================================================
    💳 COBRO AUTOMÁTICO con Mercado Pago (Edge Function mp-webhook)
@@ -2765,7 +2854,7 @@ $('#studioSheet').addEventListener('click', e => { if (e.target.id === 'studioSh
    2. Mercado Pago avisa a Supabase cuando el pago se aprueba → se crea el código.
    3. La app consulta su intento y se activa sola. Sin WhatsApp, sin códigos a mano.
    ===================================================================== */
-const Pago = {
+Pago = {
   timer: null,
   fnUrl() { return `${Cloud.url}/functions/v1/mp-webhook`; },
   get pend() { try { return JSON.parse(localStorage.getItem('i3dnut-pago') || 'null'); } catch (e) { return null; } },
@@ -3182,7 +3271,12 @@ function openAvatarSheet() {
     `<button type="button" class="av-opt${id === Avatar.id ? ' on' : ''}" data-id="${id}">${avatarSVG(id)}<span>${a.emoji} ${a.nombre}</span></button>`).join('');
   $('#avatarSheet').classList.remove('hidden');
 }
-$('#avatarPick').addEventListener('click', () => { if (Plan.isPro()) openAvatarSheet(); });
+// El propio botón abre el selector desde cualquier punto de su superficie.
+$('#avatarStage').addEventListener('click', (event) => {
+  event.preventDefault();
+  if (!Plan.isPro() || !$('#avatarSheet').classList.contains('hidden')) return;
+  openAvatarSheet();
+});
 $('#avatarGrid').addEventListener('click', (e) => {
   const b = e.target.closest('.av-opt'); if (!b) return;
   Avatar.setId(b.dataset.id); $('#avatarSheet').classList.add('hidden');
@@ -3358,6 +3452,11 @@ $('#btnDeleteSession').addEventListener('click', async () => {
   applyPlanUI();
   Plan.revalidate();                        // si hay internet, confirma que el código siga vigente
   const qs = new URLSearchParams(location.search);
+  // Deep link seguro: conserva la validación Banda PRO y entrega credenciales a Studio sólo por postMessage.
+  if (qs.get('studio') === '1') {
+    if (Plan.isPro()) setTimeout(() => openSalaStudio(), 250);
+    else setTimeout(() => openPro('Validá tu código Banda PRO para abrir Sala Studio.'), 250);
+  }
   if (qs.get('pago')) setTimeout(() => Pago.alVolver(qs.get('pago'), qs.get('estado')), 300);
   else if (Pago.pend) Pago.poll();
   const sharedId = qs.get('ensayo');

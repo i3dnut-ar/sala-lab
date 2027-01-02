@@ -8,7 +8,7 @@
      guardada, así la app abre igual 100% offline.
    Para publicar una versión nueva, cambiá el número de CACHE.
    ========================================================= */
-const CACHE = 'i3dnut-sala-lab-v3';
+const CACHE = 'i3dnut-sala-lab-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -37,7 +37,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activación: borra las cachés v1–v5 y toma el control de inmediato
+// Activación: borra las cachés anteriores y toma el control de inmediato
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
@@ -53,6 +53,8 @@ self.addEventListener('fetch', (event) => {
   // 1) Supabase u otro dominio externo → NetworkOnly (el SW no intercepta nada)
   if (url.hostname.endsWith('.supabase.co') || url.hostname.endsWith('.supabase.in')) return;
   if (url.origin !== self.location.origin) return;
+  // Studio LAB se sirve siempre desde red para evitar que Safari/SW reutilice módulos JS antiguos.
+  if (url.pathname.includes('/studio/')) return;
   if (req.method !== 'GET') return;
 
   // 2) config.js / ventas.js → red primero, caché si no hay señal

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>i3dNut Separador</title>
+<title>i3dNut SALA PRO STUDIO</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;600&family=Oswald:wght@500;600;700&family=Roboto+Condensed:wght@600;700&family=Permanent+Marker&family=Rubik+Dirt&display=swap" rel="stylesheet">
 <style>
@@ -367,12 +367,29 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
  .meter{width:10px}
  .scale{width:30px;font-size:13px}
 }
+/* Transporte fijo en móvil: play/stop y progreso accesibles mientras se mezcla, sin alterar escritorio. */
+@media (max-width:700px){
+ .hw[aria-label="Transporte"]{
+  position:fixed;
+  z-index:35;
+  left:8px;
+  right:8px;
+  bottom:max(8px,env(safe-area-inset-bottom));
+  width:auto;
+  margin:0 auto;
+  padding:9px 10px 8px;
+  gap:7px;
+  box-shadow:0 -5px 22px rgba(0,0,0,.62),0 0 0 1px #000;
+ }
+ .wrap{padding-bottom:170px}
+}
 /* Estado de cada pista (v2): sin pista o con error se atenúa el nombre del canal */
 .strip[data-st=empty] .nm,.strip[data-st=error] .nm,.strip[data-st=loading] .nm{opacity:.45}.strip[data-st=error] .nm{text-decoration:line-through}
 </style>
+  <script src="../config.js"></script>
 </head>
 <body>
-<header class="top"><img class="logo" src="logo.jpg?v=2" alt="i3dNut" width="800" height="388"><span>Separador de pistas</span><em>prototipo</em></header>
+<header class="top"><img class="logo" src="logo.jpg?v=2" alt="i3dNut" width="800" height="388"><span>SALA PRO STUDIO</span><em>LAB</em></header>
 <main class="wrap">
   <section class="hw" aria-label="Transporte">
     <i class="sc a"></i><i class="sc b"></i><i class="sc c"></i><i class="sc d"></i>
@@ -382,13 +399,26 @@ button:focus-visible,.track:focus-visible,.knob:focus-visible,.bar:focus-visible
       <button class="key k-demo" id="libb"><b></b>Mis temas</button>
       <button class="key k-info" id="infob" aria-expanded="false" aria-controls="infop" aria-label="Información">i</button>
     </div>
-    <div class="infop" id="infop" hidden>Prototipo: la separación de tu tema está simulada con filtros; la real llegará con i3dNut SALA PRO. La demo trae 4 pistas realmente separadas. En iPhone, sacá el modo silencio para escuchar.</div>
+    <div class="infop" id="infop" hidden>La separación PRO se procesa en el servidor y devuelve Voz, Batería, Bajo y Resto. La demo local es independiente. En iPhone, sacá el modo silencio para escuchar.</div>
     <div class="hw-r2">
       <button class="key k-play" id="play" aria-label="Reproducir">▶</button>
       <button class="key k-stop" id="stop" aria-label="Parar">■</button>
       <div class="lcdp"><div class="lcd" id="time">0:00 / 0:00</div><div class="song" id="song">Sin tema cargado</div></div>
     </div>
     <div class="bar" id="bar" tabindex="0" aria-label="Posición del tema"><b id="barf"></b></div>
+  </section>
+  <section class="card" id="salaProSeparation" aria-labelledby="salaProTitle">
+    <h2 id="salaProTitle" style="margin:0 0 4px;font:700 22px 'Barlow Condensed'">SALA PRO · Separación de canción</h2>
+    <p class="note" style="margin:0 0 10px">Subí un audio y prepará los cuatro canales para mezclarlos en esta consola.</p>
+    <div class="load">
+      <label class="btn ghost" for="salaSeparationFile">Elegir audio</label>
+      <input id="salaSeparationFile" type="file" accept=".mp3,.m4a,.wav,.ogg,.webm,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm" hidden>
+      <span id="salaSeparationFileName" class="note" style="flex:1 1 180px">Ningún archivo seleccionado</span>
+      <button class="btn fire" id="salaSeparationStart" type="button" disabled>Separar canción</button>
+    </div>
+    <div id="salaSeparationStatus" role="status" aria-live="polite" class="note">Esperando validación de Banda PRO…</div>
+    <div id="salaSeparationProgress" class="prog" hidden><div><span>Proceso</span><i><b id="salaSeparationBar"></b></i><span id="salaSeparationPct">0%</span></div></div>
+    <button class="btn ghost" id="salaSeparationRetry" type="button" hidden>Consultar / reintentar trabajo</button>
   </section>
   <section class="card prog" id="prog" hidden></section>
   <section class="hw ctl" aria-label="Control">
@@ -1009,7 +1039,8 @@ async function openTema(t,isNew,opts){opts=opts||{};
  TRK=P.trk;mode=P.mode;dur=P.dur;off=0;barS=-1;SYNC=P.sync||null;ARR=null;
  CUR=t;SUSP=true;try{applySession(se)}finally{SUSP=false}
  $('song').textContent=t.name;SONG=t.name;
- t.updated=Date.now();await queuePut(t);
+ t.updated=Date.now();const saved=await queuePut(t);
+ if(!saved){OPENERR='el tema se abrió, pero IndexedDB no confirmó el guardado';saveFor=t;scheduleSave();toast('No se confirmó el guardado en Mis temas. Se va a reintentar; no cierres Studio todavía.');return false}
  $('lib').hidden=true;kick();
  if(P.sync){const bad=P.trk.filter(k=>k.state==='error');const w=[bad.length?'No se pudo cargar '+bad.map(k=>k.name+' ('+k.err+')').join(', ')+': ese canal queda en silencio.':'',P.sync.aviso].filter(Boolean).join(' ');if(w)toast(w)}
  return true;
@@ -1030,9 +1061,9 @@ $('lib').addEventListener('click',e=>{if(e.target===$('lib'))$('lib').hidden=tru
 $('libl').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(!dbOk()){toast(dbMsg());return}
  if(b.dataset.o){if(CUR&&CUR.id===b.dataset.o){$('lib').hidden=true;return}const t=await getT(b.dataset.o);if(t)openTema(t)}
- if(b.dataset.s){const t=CUR&&CUR.id===b.dataset.s?CUR:await getT(b.dataset.s);if(t)shareTema(t)}
+ if(b.dataset.s){const t=CUR&&CUR.id===b.dataset.s?CUR:await getT(b.dataset.s);if(t){try{await shareTema(t)}catch(err){toast('No se pudo exportar: '+((err&&err.message)||'error inesperado'))}}}
  if(b.dataset.d){if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='¿Seguro?';return}
-  const id=b.dataset.d;if(CUR&&CUR.id===id)closeTema(); /* v2.2: borrar el tema abierto también lo detiene y libera su audio */
+  const id=b.dataset.d;if(CUR&&CUR.id===id){const closed=await window.i3dSeparador.cerrarTema();if(!closed){toast('No se pudo confirmar el guardado; el tema no se borró.');return}}
   saveQ=saveQ.then(()=>dbDel(id));const ok=await saveQ;toast(ok?'Tema borrado':'No se pudo borrar');libRender()}});
 /* Compartir: archivo .i3dnut con la sesión y el audio.
    Formato v1 (sin cambios): un tema simulado o la demo. Formato v2: kind 'stems' con 4 pistas (null si falta una). */
@@ -1045,17 +1076,34 @@ const codeOf=t=>'I3D1:'+b64(new TextEncoder().encode(JSON.stringify({name:t.name
 const codeParse=c=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(unb64(c))));
 async function shareTema(t){
  if(CUR&&CUR.id===t.id){scheduleSave();await flushSave();t=CUR}
- /* v2.2: el audio ya no queda en memoria después de abrir: se lee de la base solo para armar el archivo */
+ /* Leer los bytes persistidos para incluir el audio real en el paquete exportado. */
  const au=hasBytes(t)||t.kind==='demo'?null:await dbAudio(t.id);
  const sb=i=>t.stems[i]&&t.stems[i].bytes||(au&&au.stems?au.stems[i]:null);
  const base={app:'i3dNut Separador',name:t.name,kind:t.kind,session:t.session};
- const data=t.kind==='stems'
-  ?Object.assign(base,{v:2,size:t.size||0,stems:t.stems.map((x,i)=>x&&sb(i)?{name:x.name||'',type:x.type||'',size:sb(i).byteLength,audio:b64(sb(i))}:null)})
-  :Object.assign(base,{v:1,type:t.type||'',size:t.size||0,audio:t.bytes?b64(t.bytes):au&&au.bytes?b64(au.bytes):null});
- const fname=t.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'sesion';
+ let data;
+ if(t.kind==='stems'){
+  if(!Array.isArray(t.stems))throw new Error('No se puede exportar: no se encontraron las cuatro pistas.');
+  const stems=t.stems.map((x,i)=>x&&sb(i)?{name:x.name||'',type:x.type||'',size:sb(i).byteLength,audio:b64(sb(i))}:null);
+  if(stems.length!==CH.length||stems.some(x=>!x))throw new Error('No se puede exportar: faltan stems. Se necesitan Voz, Batería, Bajo y Resto.');
+  data=Object.assign(base,{v:2,size:stems.reduce((n,x)=>n+x.size,0),stems});
+ }else{
+  const audio=t.bytes||au&&au.bytes||null;
+  if(t.kind!=='demo'&&!audio)throw new Error('No se puede exportar: no se encontró el audio guardado de este tema.');
+  data=Object.assign(base,{v:1,type:t.type||'',size:audio?audio.byteLength:0,audio:audio?b64(audio):null});
+ }
+ const fname=String(t.name||'sesion').replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'sesion';
  const file=new File([JSON.stringify(data)],fname+'.i3dnut',{type:'application/json'});
- try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Sesión i3dNut: '+t.name});toast('Sesión compartida');return}}catch(err){if(err&&err.name==='AbortError')return}
- $('shc').value=codeOf(t);$('shp').hidden=false;$('codep').hidden=true;
+ try{
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:'Sesión i3dNut: '+t.name});
+   toast('Archivo .i3dnut listo para guardar o compartir');return;
+  }
+ }catch(err){if(err&&err.name==='AbortError')return}
+ /* Fallback: descarga el paquete completo; nunca sustituir los audios por un código incompleto. */
+ const url=URL.createObjectURL(file),a=document.createElement('a');
+ a.href=url;a.download=file.name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ toast('Descarga de '+file.name+' iniciada');
 }
 $('shcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('shc').value);toast('Código copiado')}catch(_){$('shc').select();toast('Seleccioná y copiá el código')}});
 /* Importar (v2): valida todo antes de abrir; si algo falla no se guarda nada y el tema abierto queda igual */
@@ -1199,7 +1247,7 @@ function closeTema(){if(playing)pause();halt();playing=false;$('play').textConte
 const api={version:'2.2.2-prototipo',loadStems,
  /* Cancela la carga en curso (descargas y decodificación pendiente). Devuelve true si había una. */
  cancelarCarga:()=>{if(!LOADING)return false;cancelLoads('carga cancelada');OPEN++;return true},
- cerrarTema:async()=>{if(!CUR&&!hasAudio())return false;cancelLoads('reemplazada por otro tema');OPEN++;await flushSave();closeTema();return true},
+ cerrarTema:async()=>{if(!CUR&&!hasAudio())return false;cancelLoads('reemplazada por otro tema');OPEN++;const saved=await flushSave();if(saved===false){toast('No se pudo guardar el tema; sigue abierto para evitar perderlo.');return false}closeTema();return true},
  limites:()=>({bytesPorPista:LIM.file,tiempoMaximoMs:LIM.timeout,toleranciaDuracionS:TOL}),
  sincronia:()=>SYNC?Object.assign({},SYNC,{ultimoArranque:ARR}):{ultimoArranque:ARR},
  tracks:()=>TRK.map(k=>({canal:k.name,estado:k.state,duracion:+k.dur.toFixed(3),error:k.err})),
@@ -1217,5 +1265,6 @@ idbOpen().then(async()=>{
 });
 }
 </script>
+<script type="module" src="./sala-pro-separation.js?v=2489f45"></script>
 </body>
 </html>
