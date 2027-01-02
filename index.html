@@ -2815,7 +2815,10 @@ async function openSalaStudio() {
     frame.src = 'studio/index.html';
     $('#studioSheet').classList.remove('hidden');
   } catch (error) {
-    toast('No se pudo validar el acceso PRO. Revisá tu conexión e intentá nuevamente.', 4500);
+    const detail = error && typeof error.message === 'string' ? error.message : 'error_de_red';
+    console.error('Validación Banda PRO fallida', { status: error?.status || null, code: detail });
+    const safeDetail = /^[a-z0-9_ -]{1,64}$/i.test(detail) ? detail : 'error_de_red';
+    toast('No se pudo validar Banda PRO (' + safeDetail + '). Revisá tu conexión e intentá nuevamente.', 6000);
   } finally {
     button.disabled = false;
     button.classList.remove('is-verifying');
@@ -3257,8 +3260,8 @@ function openAvatarSheet() {
     `<button type="button" class="av-opt${id === Avatar.id ? ' on' : ''}" data-id="${id}">${avatarSVG(id)}<span>${a.emoji} ${a.nombre}</span></button>`).join('');
   $('#avatarSheet').classList.remove('hidden');
 }
-// Captura el toque por coordenadas en toda la superficie visible de la placa.
-document.addEventListener('pointerup', (event) => {
+// Captura el click nativo en toda la superficie visible de la placa.
+document.addEventListener('click', (event) => {
   const stage = $('#avatarStage');
   if (!stage || stage.classList.contains('hidden') || !Plan.isPro()) return;
   if (!$('#avatarSheet').classList.contains('hidden')) return;
