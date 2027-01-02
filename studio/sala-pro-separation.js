@@ -89,12 +89,20 @@ async function postFunction(name, payload) {
   if (!response.ok) throw new Error(String(data.error || data.message || "Error HTTP " + response.status));
   return data;
 }
-async function uploadSigned(urlBase, path, token, file) {
+async function uploadSigned(urlBase, path, token, file, mime) {
   const safePath = path.split("/").map(encodeURIComponent).join("/");
   const response = await fetch(urlBase + "/storage/v1/object/upload/sign/ensayos-privado/" + safePath + "?token=" + encodeURIComponent(token), {
-    method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file
+    method: "PUT", headers: { "Content-Type": mime || file.type || "application/octet-stream" }, body: file
   });
-  if (!response.ok) throw new Error("No se pudo subir el audio a Storage privado (HTTP " + response.status + ").");
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const body = await response.json();
+      detail = String(body.message || body.error || body.code || "").slice(0, 120);
+    } catch (_) { /* respuesta no JSON */ }
+    throw new Error("No se pudo subir el audio a Storage privado (HTTP " + response.status +
+      (detail ? ": " + detail : "") + ").");
+  }
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -289,7 +297,7 @@ async function startSeparation() {
   status("Subiendo canción a Storage privado…");
   progress(12);
   const { url } = apiConfig();
-  await uploadSigned(url, path, prepared.uploads[0].token, file);
+  await uploadSigned(url, path, prepared.uploads[0].token, file, mime);
   progress(35);
   status("Verificando audio y creando el ensayo privado…");
   await postFunction("sala-storage", { action: "finalize", sessionId: prepared.sessionId });
