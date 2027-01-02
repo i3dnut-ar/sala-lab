@@ -2814,9 +2814,20 @@ async function openSalaStudio() {
     $('#studioSheet').classList.remove('hidden');
   } catch (error) {
     const detail = error && typeof error.message === 'string' ? error.message : 'error_de_red';
-    console.error('Validación Banda PRO fallida', { status: error?.status || null, code: detail });
-    const safeDetail = /^[a-z0-9_ -]{1,64}$/i.test(detail) ? detail : 'error_de_red';
-    toast('No se pudo validar Banda PRO (' + safeDetail + '). Revisá tu conexión e intentá nuevamente.', 6000);
+    const status = Number(error?.status || 0);
+    console.error('Validación Banda PRO fallida', { status, code: detail });
+    if (status === 403 && /invalido|invalid/i.test(detail)) {
+      // No borrar el estado PRO automáticamente: permitir corregir una credencial
+      // local antigua desde el panel de activación, sin liberar el dispositivo.
+      const cachedCode = String(Plan.pro?.codigo || '');
+      openPro('El código guardado en este teléfono no coincide con el registro activo. Revisalo o volvé a activarlo.');
+      $('#proCode').value = cachedCode;
+      $('#proCode').focus();
+      toast('Revisá el código PRO guardado y tocá “Activar código”.', 5000);
+    } else {
+      const safeDetail = /^[a-z0-9_ -]{1,64}$/i.test(detail) ? detail : 'error_de_red';
+      toast('No se pudo validar Banda PRO (' + safeDetail + '). Revisá tu conexión e intentá nuevamente.', 6000);
+    }
   } finally {
     button.disabled = false;
     button.classList.remove('is-verifying');
