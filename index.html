@@ -203,6 +203,10 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 
 /* ---------- Avatares animados (v6) ---------- */
 .av-stage { --lv: 0; --b: 0; --s: 0; --j: 0; display: flex; align-items: center; gap: 14px; background: var(--card); border-radius: var(--radius); padding: 8px 14px 8px 8px; }
+/* La placa completa del avatar recibe el toque, no solo el SVG */
+#avatarStage { position: relative; width: 100%; cursor: pointer; touch-action: manipulation; }
+#avatarStage::before { content: ""; position: absolute; inset: 0; z-index: 10; }
+#avatarStage > * { pointer-events: none; }
 .av-btn { width: 112px; height: 126px; padding: 0; background: none; flex: none; }
 .av-svg, .av-svg svg { width: 100%; height: 100%; display: block; }
 .av-meta { display: flex; flex-direction: column; gap: 4px; }
