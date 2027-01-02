@@ -203,10 +203,8 @@ input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 
 
 /* ---------- Avatares animados (v6) ---------- */
 .av-stage { --lv: 0; --b: 0; --s: 0; --j: 0; display: flex; align-items: center; gap: 14px; background: var(--card); border-radius: var(--radius); padding: 8px 14px 8px 8px; }
-/* La placa completa del avatar recibe el toque, no solo el SVG */
-#avatarStage { position: relative; width: 100%; cursor: pointer; touch-action: manipulation; }
-#avatarStage::before { content: ""; position: absolute; inset: 0; z-index: 10; }
-#avatarStage > * { pointer-events: none; }
+/* Botón nativo: toda la superficie de la placa responde al toque */
+#avatarStage { position: relative; display: flex; width: 100%; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .av-btn { width: 112px; height: 126px; padding: 0; background: none; flex: none; }
 .av-svg, .av-svg svg { width: 100%; height: 100%; display: block; }
 .av-meta { display: flex; flex-direction: column; gap: 4px; }
@@ -3260,19 +3258,12 @@ function openAvatarSheet() {
     `<button type="button" class="av-opt${id === Avatar.id ? ' on' : ''}" data-id="${id}">${avatarSVG(id)}<span>${a.emoji} ${a.nombre}</span></button>`).join('');
   $('#avatarSheet').classList.remove('hidden');
 }
-// Captura el click nativo en toda la superficie visible de la placa.
-document.addEventListener('click', (event) => {
-  const stage = $('#avatarStage');
-  if (!stage || stage.classList.contains('hidden') || !Plan.isPro()) return;
-  if (!$('#avatarSheet').classList.contains('hidden')) return;
-  const rect = stage.getBoundingClientRect();
-  const x = event.clientX, y = event.clientY;
-  if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-    event.preventDefault();
-    event.stopPropagation();
-    openAvatarSheet();
-  }
-}, true);
+// El propio botón abre el selector desde cualquier punto de su superficie.
+$('#avatarStage').addEventListener('click', (event) => {
+  event.preventDefault();
+  if (!Plan.isPro() || !$('#avatarSheet').classList.contains('hidden')) return;
+  openAvatarSheet();
+});
 $('#avatarGrid').addEventListener('click', (e) => {
   const b = e.target.closest('.av-opt'); if (!b) return;
   Avatar.setId(b.dataset.id); $('#avatarSheet').classList.add('hidden');
